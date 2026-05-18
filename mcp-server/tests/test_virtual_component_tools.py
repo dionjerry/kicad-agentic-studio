@@ -91,7 +91,7 @@ def test_create_virtual_component_embeds_symbol(tmp_sch):
     create_virtual_component(tmp_sch, "ESP32-WROOM-32", "U1", "ESP32-WROOM-32", 100, 100)
     with open(tmp_sch) as f:
         content = f.read()
-    assert 'custom:ESP32-WROOM-32' in content
+    assert "custom:ESP32-WROOM-32" in content
 
 
 def test_create_virtual_component_embeds_instance(tmp_sch):

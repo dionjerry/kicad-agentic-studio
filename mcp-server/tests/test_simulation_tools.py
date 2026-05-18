@@ -108,7 +108,9 @@ def test_build_spice_netlist_tran():
 
 def test_build_spice_netlist_dc():
     comps = [{"lib_id": "Device:R", "reference": "R1", "value": "1k"}]
-    netlist = _build_spice_netlist(comps, ANALYSIS_DC, {"source": "VCC", "start": 0, "stop": 5, "step": 0.1}, 5.0)
+    netlist = _build_spice_netlist(
+        comps, ANALYSIS_DC, {"source": "VCC", "start": 0, "stop": 5, "step": 0.1}, 5.0
+    )
     assert ".dc VCC 0 5 0.1" in netlist
 
 

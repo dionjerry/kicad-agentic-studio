@@ -38,13 +38,7 @@ FAKE_PART = {
     ],
 }
 
-FAKE_SEARCH_RESPONSE = {
-    "result": {
-        "productSearchResultVO": {
-            "productList": [FAKE_PART]
-        }
-    }
-}
+FAKE_SEARCH_RESPONSE = {"result": {"productSearchResultVO": {"productList": [FAKE_PART]}}}
 
 
 def _make_mock_response(data: dict):
@@ -114,6 +108,7 @@ def test_search_lcsc_mocked():
 
 def test_search_lcsc_network_error():
     import urllib.error
+
     with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("timeout")):
         result = search_lcsc("10k")
     assert result["success"] is False
