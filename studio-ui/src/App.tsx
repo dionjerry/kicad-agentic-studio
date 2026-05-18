@@ -1,6 +1,9 @@
 import { useState } from "react";
-import { Settings, FolderOpen, Cpu, CircuitBoard, Box, Activity } from "lucide-react";
-import clsx from "clsx";
+import { Settings, FolderOpen, CircuitBoard, Cpu, Box, Activity } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { ChatPanel } from "./components/ChatPanel";
 import { SchematicViewer } from "./components/SchematicViewer";
 import { ThreeDViewer } from "./components/ThreeDViewer";
@@ -8,19 +11,11 @@ import { SimulationPanel } from "./components/SimulationPanel";
 import { SettingsModal } from "./components/SettingsModal";
 import { useChat } from "./hooks/useChat";
 import { useSettings } from "./hooks/useSettings";
-import type { PanelId, Project } from "./types";
-
-const PANELS: { id: PanelId; label: string; icon: React.ReactNode }[] = [
-  { id: "schematic", label: "Schematic", icon: <CircuitBoard size={14} /> },
-  { id: "pcb", label: "PCB", icon: <Cpu size={14} /> },
-  { id: "3d", label: "3D", icon: <Box size={14} /> },
-  { id: "simulation", label: "Simulation", icon: <Activity size={14} /> },
-];
+import type { Project } from "./types";
 
 export default function App() {
   const { settings, saveSettings } = useSettings();
   const [showSettings, setShowSettings] = useState(false);
-  const [activePanel, setActivePanel] = useState<PanelId>("schematic");
   const [project, setProject] = useState<Project | null>(null);
 
   const { messages, isStreaming, error, sendMessage, stop, clear } = useChat({
@@ -28,16 +23,12 @@ export default function App() {
     projectPath: project?.path,
   });
 
-  // Extract project info from tool call results in messages
+  // Extract latest schematic/project paths from AI tool call results
   const latestSchematic = (() => {
     for (let i = messages.length - 1; i >= 0; i--) {
-      const msg = messages[i];
-      if (!msg.toolCalls) continue;
-      for (const tc of msg.toolCalls) {
+      for (const tc of messages[i].toolCalls ?? []) {
         const r = tc.result as Record<string, unknown>;
-        if (r.schematic_path && typeof r.schematic_path === "string") {
-          return r.schematic_path;
-        }
+        if (typeof r.schematic_path === "string") return r.schematic_path;
       }
     }
     return project?.schematicPath ?? null;
@@ -45,108 +36,101 @@ export default function App() {
 
   const latestProjectPath = (() => {
     for (let i = messages.length - 1; i >= 0; i--) {
-      const msg = messages[i];
-      if (!msg.toolCalls) continue;
-      for (const tc of msg.toolCalls) {
+      for (const tc of messages[i].toolCalls ?? []) {
         const r = tc.result as Record<string, unknown>;
-        if (r.project_path && typeof r.project_path === "string") {
-          return r.project_path;
-        }
+        if (typeof r.project_path === "string") return r.project_path;
       }
     }
     return project?.path ?? null;
   })();
 
+  function openProject() {
+    const path = window.prompt("Enter project directory path:");
+    if (path) setProject({ name: path.split("/").pop() ?? path, path });
+  }
+
   return (
-    <div className="flex flex-col h-screen bg-[#0f1117] text-zinc-100">
-      {/* Top bar */}
-      <header className="flex items-center justify-between px-4 py-2.5 border-b border-zinc-800 bg-[#0f1117] shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded-lg bg-indigo-600 flex items-center justify-center">
-            <CircuitBoard size={13} className="text-white" />
-          </div>
-          <span className="text-sm font-semibold text-zinc-200">KiCad Agentic Studio</span>
-          {project && (
-            <span className="text-xs text-zinc-600 font-mono">{project.name}</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              const path = window.prompt("Enter project directory path:");
-              if (path) setProject({ name: path.split("/").pop() ?? path, path });
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors"
-          >
-            <FolderOpen size={13} />
-            Open
-          </button>
-          <button
-            onClick={() => setShowSettings(true)}
-            className="p-1.5 text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 rounded-lg transition-colors"
-          >
-            <Settings size={15} />
-          </button>
-        </div>
-      </header>
-
-      {/* Main layout */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Chat sidebar */}
-        <div className="w-80 shrink-0 border-r border-zinc-800 flex flex-col overflow-hidden">
-          <ChatPanel
-            messages={messages}
-            isStreaming={isStreaming}
-            error={error}
-            onSend={sendMessage}
-            onStop={stop}
-            onClear={clear}
-          />
-        </div>
-
-        {/* Right panel area */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Panel tabs */}
-          <div className="flex items-center gap-1 px-3 py-2 border-b border-zinc-800 bg-[#0f1117] shrink-0">
-            {PANELS.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => setActivePanel(p.id)}
-                className={clsx(
-                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors",
-                  activePanel === p.id
-                    ? "bg-zinc-800 text-zinc-100"
-                    : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50"
-                )}
-              >
-                {p.icon}
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Panel content */}
-          <div className="flex-1 overflow-hidden">
-            {activePanel === "schematic" && (
-              <SchematicViewer schematicPath={latestSchematic} />
+    <TooltipProvider>
+      <div className="flex flex-col h-screen bg-background text-foreground">
+        {/* Top bar */}
+        <header className="flex items-center justify-between px-4 h-12 border-b border-border shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-6 h-6 rounded-md bg-primary flex items-center justify-center">
+              <CircuitBoard size={13} className="text-primary-foreground" />
+            </div>
+            <span className="text-sm font-semibold">KiCad Agentic Studio</span>
+            {project && (
+              <span className="text-xs text-muted-foreground font-mono ml-1">
+                / {project.name}
+              </span>
             )}
-            {activePanel === "pcb" && (
-              <div className="flex items-center justify-center h-full text-zinc-600 text-sm">
-                PCB viewer — coming in Phase 4b
+          </div>
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="sm" className="gap-1.5 h-8 text-xs" onClick={openProject}>
+              <FolderOpen size={13} />
+              Open
+            </Button>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShowSettings(true)}>
+              <Settings size={15} />
+            </Button>
+          </div>
+        </header>
+
+        {/* Main layout */}
+        <div className="flex flex-1 overflow-hidden">
+          {/* Chat sidebar */}
+          <div className="w-72 shrink-0 border-r border-border flex flex-col overflow-hidden">
+            <ChatPanel
+              messages={messages}
+              isStreaming={isStreaming}
+              error={error}
+              onSend={sendMessage}
+              onStop={stop}
+              onClear={clear}
+            />
+          </div>
+
+          <Separator orientation="vertical" />
+
+          {/* Right panel — tabbed viewers */}
+          <div className="flex-1 flex flex-col overflow-hidden">
+            <Tabs defaultValue="schematic" className="flex flex-col h-full">
+              <div className="border-b border-border px-3 shrink-0">
+                <TabsList className="h-11 bg-transparent gap-1 p-0">
+                  {[
+                    { value: "schematic", label: "Schematic", icon: CircuitBoard },
+                    { value: "pcb", label: "PCB", icon: Cpu },
+                    { value: "3d", label: "3D", icon: Box },
+                    { value: "simulation", label: "Simulation", icon: Activity },
+                  ].map(({ value, label, icon: Icon }) => (
+                    <TabsTrigger
+                      key={value}
+                      value={value}
+                      className="h-9 px-3 text-xs gap-1.5 data-[state=active]:bg-muted rounded-md"
+                    >
+                      <Icon size={13} />
+                      {label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
               </div>
-            )}
-            {activePanel === "3d" && (
-              <ThreeDViewer
-                projectPath={latestProjectPath}
-                backendUrl={settings.agentBackendUrl}
-              />
-            )}
-            {activePanel === "simulation" && (
-              <SimulationPanel
-                schematicPath={latestSchematic}
-                backendUrl={settings.agentBackendUrl}
-              />
-            )}
+
+              <TabsContent value="schematic" className="flex-1 m-0 overflow-hidden">
+                <SchematicViewer schematicPath={latestSchematic} />
+              </TabsContent>
+              <TabsContent value="pcb" className="flex-1 m-0 overflow-hidden">
+                <div className="flex flex-col items-center justify-center h-full gap-2 text-muted-foreground">
+                  <Cpu size={32} className="opacity-30" />
+                  <p className="text-sm">PCB viewer coming in Phase 4b</p>
+                </div>
+              </TabsContent>
+              <TabsContent value="3d" className="flex-1 m-0 overflow-hidden">
+                <ThreeDViewer projectPath={latestProjectPath} backendUrl={settings.agentBackendUrl} />
+              </TabsContent>
+              <TabsContent value="simulation" className="flex-1 m-0 overflow-hidden">
+                <SimulationPanel schematicPath={latestSchematic} backendUrl={settings.agentBackendUrl} />
+              </TabsContent>
+            </Tabs>
           </div>
         </div>
       </div>
@@ -158,6 +142,6 @@ export default function App() {
           onClose={() => setShowSettings(false)}
         />
       )}
-    </div>
+    </TooltipProvider>
   );
 }

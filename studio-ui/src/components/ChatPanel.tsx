@@ -1,54 +1,60 @@
 import { useEffect, useRef, useState } from "react";
-import { Send, Square, Trash2, Cpu } from "lucide-react";
-import clsx from "clsx";
+import { Send, Square, Trash2, Bot, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
 import type { ChatMessage } from "../types";
 
-interface ChatPanelProps {
-  messages: ChatMessage[];
-  isStreaming: boolean;
-  error: string | null;
-  onSend: (message: string) => void;
-  onStop: () => void;
-  onClear: () => void;
-}
+const SUGGESTED = [
+  "Design an LED blinker with a 555 timer",
+  "Create a 3.3V LDO power supply from 5V",
+  "Add ESP32 with BME280 temperature sensor",
+];
 
 function MessageBubble({ message }: { message: ChatMessage }) {
   const isUser = message.role === "user";
   return (
-    <div className={clsx("flex gap-3 px-4 py-3", isUser ? "flex-row-reverse" : "flex-row")}>
-      <div
-        className={clsx(
-          "w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5",
-          isUser
-            ? "bg-indigo-600 text-white"
-            : "bg-zinc-700 text-zinc-300"
-        )}
-      >
-        {isUser ? "U" : <Cpu size={14} />}
+    <div className={cn("flex gap-2.5 px-4 py-2", isUser ? "flex-row-reverse" : "flex-row")}>
+      <div className={cn(
+        "w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-xs font-semibold",
+        isUser ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+      )}>
+        {isUser ? "U" : <Bot size={13} />}
       </div>
-      <div
-        className={clsx(
-          "max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
-          isUser
-            ? "bg-indigo-600 text-white rounded-tr-sm"
-            : "bg-zinc-800 text-zinc-100 rounded-tl-sm"
-        )}
-      >
+      <div className={cn(
+        "max-w-[84%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
+        isUser
+          ? "bg-primary text-primary-foreground rounded-tr-sm"
+          : "bg-muted text-foreground rounded-tl-sm"
+      )}>
         {message.content || (
-          <span className="text-zinc-500 italic">Thinking…</span>
+          <span className="text-muted-foreground italic text-xs">Thinking…</span>
         )}
         {message.toolCalls && message.toolCalls.length > 0 && (
-          <div className="mt-2 space-y-1">
+          <div className="mt-2 flex flex-wrap gap-1">
             {message.toolCalls.map((tc, i) => (
-              <div key={i} className="text-xs bg-zinc-900 rounded px-2 py-1 text-indigo-400 font-mono">
-                ⚙ {tc.name}
-              </div>
+              <Badge key={i} variant="secondary" className="text-xs font-mono gap-1">
+                <Zap size={10} />
+                {tc.name}
+              </Badge>
             ))}
           </div>
         )}
       </div>
     </div>
   );
+}
+
+interface ChatPanelProps {
+  messages: ChatMessage[];
+  isStreaming: boolean;
+  error: string | null;
+  onSend: (msg: string) => void;
+  onStop: () => void;
+  onClear: () => void;
 }
 
 export function ChatPanel({ messages, isStreaming, error, onSend, onStop, onClear }: ChatPanelProps) {
@@ -61,115 +67,92 @@ export function ChatPanel({ messages, isStreaming, error, onSend, onStop, onClea
   }, [messages]);
 
   function handleSend() {
-    const trimmed = input.trim();
-    if (!trimmed || isStreaming) return;
+    const text = input.trim();
+    if (!text || isStreaming) return;
     setInput("");
-    onSend(trimmed);
+    onSend(text);
     setTimeout(() => textareaRef.current?.focus(), 0);
   }
 
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
+  function handleKey(e: React.KeyboardEvent) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
   }
 
-  const isEmpty = messages.length === 0;
-
   return (
-    <div className="flex flex-col h-full bg-[#141820]">
+    <div className="flex flex-col h-full bg-sidebar">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
-        <span className="text-sm font-semibold text-zinc-300">Chat</span>
+      <div className="flex items-center justify-between px-4 py-3">
+        <span className="text-sm font-semibold">Chat</span>
         {messages.length > 0 && (
-          <button
-            onClick={onClear}
-            className="text-zinc-600 hover:text-zinc-400 transition-colors"
-            title="Clear chat"
-          >
-            <Trash2 size={14} />
-          </button>
+          <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground" onClick={onClear}>
+            <Trash2 size={13} />
+          </Button>
         )}
       </div>
+      <Separator />
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto">
-        {isEmpty ? (
-          <div className="flex flex-col items-center justify-center h-full gap-3 text-center px-6">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 flex items-center justify-center">
-              <Cpu size={24} className="text-indigo-400" />
+      <ScrollArea className="flex-1">
+        {messages.length === 0 ? (
+          <div className="flex flex-col items-center justify-center min-h-64 gap-4 px-4 py-8 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-primary/15 flex items-center justify-center">
+              <Bot size={22} className="text-primary" />
             </div>
             <div>
-              <p className="text-zinc-300 font-medium">KiCad Agentic Studio</p>
-              <p className="text-zinc-600 text-xs mt-1">
-                Describe the circuit you want to design
-              </p>
+              <p className="font-medium text-sm">KiCad Agentic Studio</p>
+              <p className="text-muted-foreground text-xs mt-1">Describe the circuit you want</p>
             </div>
-            <div className="flex flex-col gap-2 w-full mt-2">
-              {[
-                "Design me an LED blinker with a 555 timer",
-                "Create a 3.3V power supply from 5V input",
-                "Add an ESP32 with BME280 temperature sensor",
-              ].map((prompt) => (
+            <div className="w-full space-y-2 mt-1">
+              {SUGGESTED.map((s) => (
                 <button
-                  key={prompt}
-                  onClick={() => onSend(prompt)}
-                  className="text-left text-xs text-zinc-400 bg-zinc-800/60 hover:bg-zinc-800 rounded-lg px-3 py-2 transition-colors"
+                  key={s}
+                  onClick={() => onSend(s)}
+                  className="w-full text-left text-xs text-muted-foreground bg-muted/50 hover:bg-muted rounded-lg px-3 py-2 transition-colors"
                 >
-                  {prompt}
+                  {s}
                 </button>
               ))}
             </div>
           </div>
         ) : (
           <div className="py-2">
-            {messages.map((m) => (
-              <MessageBubble key={m.id} message={m} />
-            ))}
+            {messages.map((m) => <MessageBubble key={m.id} message={m} />)}
             <div ref={bottomRef} />
           </div>
         )}
-      </div>
+      </ScrollArea>
 
       {/* Error */}
       {error && (
-        <div className="mx-4 mb-2 px-3 py-2 bg-red-900/30 border border-red-800 rounded-lg text-xs text-red-400">
+        <div className="mx-3 mb-2 px-3 py-2 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs">
           {error}
         </div>
       )}
 
+      <Separator />
       {/* Input */}
-      <div className="px-4 pb-4 pt-2 border-t border-zinc-800">
-        <div className="flex gap-2 items-end">
-          <textarea
-            ref={textareaRef}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Describe your circuit…"
-            rows={1}
-            className="flex-1 bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm text-zinc-100 placeholder-zinc-600 resize-none focus:outline-none focus:border-indigo-500 transition-colors"
-            style={{ minHeight: "40px", maxHeight: "120px" }}
-          />
-          <button
+      <div className="p-3 space-y-2">
+        <Textarea
+          ref={textareaRef}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={handleKey}
+          placeholder="Describe your circuit…"
+          rows={2}
+          className="resize-none text-sm min-h-15 max-h-30 bg-muted/50 border-border"
+        />
+        <div className="flex items-center justify-between">
+          <span className="text-muted-foreground text-xs">⏎ send · ⇧⏎ newline</span>
+          <Button
+            size="sm"
+            variant={isStreaming ? "destructive" : "default"}
             onClick={isStreaming ? onStop : handleSend}
             disabled={!isStreaming && !input.trim()}
-            className={clsx(
-              "w-9 h-9 rounded-xl flex items-center justify-center transition-colors shrink-0",
-              isStreaming
-                ? "bg-red-600 hover:bg-red-500 text-white"
-                : input.trim()
-                ? "bg-indigo-600 hover:bg-indigo-500 text-white"
-                : "bg-zinc-800 text-zinc-600 cursor-not-allowed"
-            )}
+            className="h-7 px-3 text-xs gap-1.5"
           >
-            {isStreaming ? <Square size={14} /> : <Send size={14} />}
-          </button>
+            {isStreaming ? <><Square size={11} /> Stop</> : <><Send size={11} /> Send</>}
+          </Button>
         </div>
-        <p className="text-zinc-700 text-xs mt-1.5 text-center">
-          Enter to send · Shift+Enter for newline
-        </p>
       </div>
     </div>
   );
