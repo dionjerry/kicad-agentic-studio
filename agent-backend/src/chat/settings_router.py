@@ -35,7 +35,9 @@ async def get_settings() -> dict:
 @router.post("/setup", response_model=SetupResponse)
 async def setup(request: SetupRequest) -> SetupResponse:
     if request.provider not in ("claude", "openai", "openrouter"):
-        raise HTTPException(status_code=400, detail="Invalid provider. Use: claude, openai, openrouter")
+        raise HTTPException(
+            status_code=400, detail="Invalid provider. Use: claude, openai, openrouter"
+        )
 
     config = load_config()
     config.ai_provider = AIProvider(

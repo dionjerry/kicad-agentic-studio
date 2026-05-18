@@ -12,6 +12,7 @@ def client():
         patch("src.mcp.client.shutdown_mcp_client", new_callable=AsyncMock),
     ):
         from src.main import app
+
         with TestClient(app) as c:
             yield c
 

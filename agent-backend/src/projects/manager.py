@@ -26,12 +26,14 @@ def list_projects() -> list[dict[str, Any]]:
                 last_commit = commits[0].committed_datetime.isoformat() if commits else None
             except Exception:
                 last_commit = None
-            projects.append({
-                "name": entry.name,
-                "path": str(entry),
-                "last_modified": last_commit,
-                "files": [f.name for f in entry.glob("*.kicad_*")],
-            })
+            projects.append(
+                {
+                    "name": entry.name,
+                    "path": str(entry),
+                    "last_modified": last_commit,
+                    "files": [f.name for f in entry.glob("*.kicad_*")],
+                }
+            )
     return projects
 
 

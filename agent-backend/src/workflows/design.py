@@ -82,8 +82,15 @@ async def run_design_workflow(
                     except Exception as e:
                         result_text = f"Tool error: {e}"
 
-                    yield {"type": "tool_result", "name": tc["name"], "id": tool_id, "result": result_text}
-                    tool_results.append({"tool_id": tool_id, "name": tc["name"], "result": result_text})
+                    yield {
+                        "type": "tool_result",
+                        "name": tc["name"],
+                        "id": tool_id,
+                        "result": result_text,
+                    }
+                    tool_results.append(
+                        {"tool_id": tool_id, "name": tc["name"], "result": result_text}
+                    )
 
                 # Add assistant message + tool results to conversation
                 assistant_content: list[dict[str, Any]] = []
@@ -94,7 +101,9 @@ async def run_design_workflow(
                         input_data = json.loads(tc["input"]) if tc["input"] else {}
                     except json.JSONDecodeError:
                         input_data = {}
-                    assistant_content.append({"type": "tool_use", "id": tool_id, "name": tc["name"], "input": input_data})
+                    assistant_content.append(
+                        {"type": "tool_use", "id": tool_id, "name": tc["name"], "input": input_data}
+                    )
 
                 conversation.append({"role": "assistant", "content": assistant_content})
 

@@ -33,6 +33,7 @@ async def chat_websocket(websocket: WebSocket) -> None:
         pass
     except Exception as e:
         import contextlib
+
         async with contextlib.AsyncExitStack():
             with contextlib.suppress(Exception):
                 await websocket.send_json({"type": "error", "message": str(e)})
@@ -42,10 +43,12 @@ async def _handle_message(websocket: WebSocket, data: dict[str, Any]) -> None:
     config = load_config()
 
     if not config.ai_provider:
-        await websocket.send_json({
-            "type": "error",
-            "message": "No AI provider configured. Please complete setup first.",
-        })
+        await websocket.send_json(
+            {
+                "type": "error",
+                "message": "No AI provider configured. Please complete setup first.",
+            }
+        )
         return
 
     messages = data.get("messages", [])

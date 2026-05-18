@@ -17,7 +17,8 @@ class MCPClient:
 
     async def start(self) -> None:
         self._process = await asyncio.create_subprocess_exec(
-            sys.executable, self.server_script,
+            sys.executable,
+            self.server_script,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
@@ -57,11 +58,14 @@ class MCPClient:
                     continue
 
     async def _initialize(self) -> None:
-        await self._send("initialize", {
-            "protocolVersion": "2024-11-05",
-            "capabilities": {},
-            "clientInfo": {"name": "kicad-agentic-studio", "version": "0.1.0"},
-        })
+        await self._send(
+            "initialize",
+            {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": {"name": "kicad-agentic-studio", "version": "0.1.0"},
+            },
+        )
         await self._send("notifications/initialized")
 
     async def list_tools(self) -> list[dict[str, Any]]:

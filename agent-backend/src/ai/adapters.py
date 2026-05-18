@@ -41,8 +41,15 @@ async def stream_claude(
                     elif hasattr(event.delta, "partial_json"):
                         yield {"type": "tool_input", "content": event.delta.partial_json}
                 elif event.type == "content_block_start":
-                    if hasattr(event.content_block, "type") and event.content_block.type == "tool_use":
-                        yield {"type": "tool_start", "name": event.content_block.name, "id": event.content_block.id}
+                    if (
+                        hasattr(event.content_block, "type")
+                        and event.content_block.type == "tool_use"
+                    ):
+                        yield {
+                            "type": "tool_start",
+                            "name": event.content_block.name,
+                            "id": event.content_block.id,
+                        }
                 elif event.type == "message_stop":
                     yield {"type": "done"}
 
@@ -100,7 +107,9 @@ async def stream_response(
         async for chunk in stream_claude(provider, messages, tools, system):
             yield chunk
     elif provider.provider == "openrouter":
-        async for chunk in stream_openai(provider, messages, tools, system, base_url=OPENROUTER_BASE_URL):
+        async for chunk in stream_openai(
+            provider, messages, tools, system, base_url=OPENROUTER_BASE_URL
+        ):
             yield chunk
     else:
         async for chunk in stream_openai(provider, messages, tools, system):
