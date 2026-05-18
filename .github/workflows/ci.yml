@@ -10,6 +10,9 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     name: Lint and Format
+    defaults:
+      run:
+        working-directory: mcp-server
 
     steps:
     - uses: actions/checkout@v4
@@ -45,6 +48,9 @@ jobs:
             python-version: "3.10"
 
     name: Test Python ${{ matrix.python-version }} on ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: mcp-server
 
     steps:
     - uses: actions/checkout@v4
@@ -69,12 +75,15 @@ jobs:
       uses: codecov/codecov-action@v4
       if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
       with:
-        file: ./coverage.xml
+        file: mcp-server/coverage.xml
         fail_ci_if_error: false
 
   security:
     runs-on: ubuntu-latest
     name: Security Scan
+    defaults:
+      run:
+        working-directory: mcp-server
 
     steps:
     - uses: actions/checkout@v4
@@ -99,6 +108,9 @@ jobs:
     runs-on: ubuntu-latest
     name: Build Package
     needs: [lint, test]
+    defaults:
+      run:
+        working-directory: mcp-server
 
     steps:
     - uses: actions/checkout@v4
@@ -120,4 +132,4 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: dist
-        path: dist/
+        path: mcp-server/dist/
