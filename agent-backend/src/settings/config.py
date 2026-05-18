@@ -1,7 +1,6 @@
 """App configuration and encrypted API key storage."""
 
 import json
-import os
 from pathlib import Path
 
 from cryptography.fernet import Fernet

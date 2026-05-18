@@ -32,10 +32,10 @@ async def chat_websocket(websocket: WebSocket) -> None:
     except WebSocketDisconnect:
         pass
     except Exception as e:
-        try:
-            await websocket.send_json({"type": "error", "message": str(e)})
-        except Exception:
-            pass
+        import contextlib
+        async with contextlib.AsyncExitStack():
+            with contextlib.suppress(Exception):
+                await websocket.send_json({"type": "error", "message": str(e)})
 
 
 async def _handle_message(websocket: WebSocket, data: dict[str, Any]) -> None:

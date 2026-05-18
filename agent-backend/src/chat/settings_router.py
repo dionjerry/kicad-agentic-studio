@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from src.settings.config import AIProvider, AppConfig, load_config, save_config
+from src.settings.config import AIProvider, load_config, save_config
 
 
 router = APIRouter(prefix="/settings", tags=["settings"])

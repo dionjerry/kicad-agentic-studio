@@ -7,11 +7,13 @@ from unittest.mock import AsyncMock, patch
 
 @pytest.fixture
 def client():
-    with patch("src.mcp.client.init_mcp_client", new_callable=AsyncMock):
-        with patch("src.mcp.client.shutdown_mcp_client", new_callable=AsyncMock):
-            from src.main import app
-            with TestClient(app) as c:
-                yield c
+    with (
+        patch("src.mcp.client.init_mcp_client", new_callable=AsyncMock),
+        patch("src.mcp.client.shutdown_mcp_client", new_callable=AsyncMock),
+    ):
+        from src.main import app
+        with TestClient(app) as c:
+            yield c
 
 
 def test_health(client):

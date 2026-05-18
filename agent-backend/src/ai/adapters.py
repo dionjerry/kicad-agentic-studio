@@ -4,7 +4,6 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 import anthropic
-import httpx
 from openai import AsyncOpenAI
 
 from src.settings.config import AIProvider
