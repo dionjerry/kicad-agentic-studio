@@ -84,7 +84,15 @@ export function useChat({ backendUrl, projectPath, provider, apiKey, model }: Us
               message?: string;
             };
 
-            if (data.type === "text" && data.content) {
+            if (data.type === "thinking" && data.content) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? { ...m, thinking: (m.thinking ?? "") + data.content! }
+                    : m
+                )
+              );
+            } else if (data.type === "text" && data.content) {
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantId ? { ...m, content: m.content + data.content! } : m

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Send, Square, Trash2, Bot, Zap } from "lucide-react";
+import { Send, Square, Trash2, Bot, Zap, Brain, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -14,35 +14,87 @@ const SUGGESTED = [
   "Add ESP32 with BME280 temperature sensor",
 ];
 
-function MessageBubble({ message }: { message: ChatMessage }) {
+function ThinkingBlock({ thinking, isStreaming }: { thinking: string; isStreaming: boolean }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="mb-1.5">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors group"
+      >
+        {isStreaming ? (
+          <div className="w-3 h-3 border border-primary border-t-transparent rounded-full animate-spin" />
+        ) : (
+          <Brain size={11} className="text-primary/60" />
+        )}
+        <span className={isStreaming ? "animate-pulse" : ""}>
+          {isStreaming ? "Thinking…" : "Thought"}
+        </span>
+        {!isStreaming && (
+          <ChevronDown
+            size={11}
+            className={cn("transition-transform duration-200", open && "rotate-180")}
+          />
+        )}
+      </button>
+
+      {open && !isStreaming && (
+        <div className="mt-1.5 text-xs text-muted-foreground bg-muted/40 border border-border/50 rounded-lg px-3 py-2.5 font-mono whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
+          {thinking}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MessageBubble({ message, isStreaming }: { message: ChatMessage; isStreaming: boolean }) {
   const isUser = message.role === "user";
+  const isThinking = !isUser && !message.content && !!message.thinking;
+  const stillStreaming = isStreaming && message.id === message.id; // will be narrowed by parent
+
   return (
     <div className={cn("flex gap-2.5 px-4 py-2", isUser ? "flex-row-reverse" : "flex-row")}>
-      <div className={cn(
-        "w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-xs font-semibold",
-        isUser ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-      )}>
+      <div
+        className={cn(
+          "w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-xs font-semibold",
+          isUser ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+        )}
+      >
         {isUser ? "U" : <Bot size={13} />}
       </div>
-      <div className={cn(
-        "max-w-[84%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
-        isUser
-          ? "bg-primary text-primary-foreground rounded-tr-sm"
-          : "bg-muted text-foreground rounded-tl-sm"
-      )}>
-        {message.content || (
-          <span className="text-muted-foreground italic text-xs">Thinking…</span>
+
+      <div className="max-w-[84%]">
+        {/* Thinking section — only for assistant messages */}
+        {!isUser && message.thinking && (
+          <ThinkingBlock thinking={message.thinking} isStreaming={isThinking && stillStreaming} />
         )}
-        {message.toolCalls && message.toolCalls.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1">
-            {message.toolCalls.map((tc, i) => (
-              <Badge key={i} variant="secondary" className="text-xs font-mono gap-1">
-                <Zap size={10} />
-                {tc.name}
-              </Badge>
-            ))}
-          </div>
-        )}
+
+        {/* Main bubble */}
+        <div
+          className={cn(
+            "rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
+            isUser
+              ? "bg-primary text-primary-foreground rounded-tr-sm"
+              : "bg-muted text-foreground rounded-tl-sm"
+          )}
+        >
+          {message.content || (
+            <span className="text-muted-foreground italic text-xs">
+              {message.thinking ? "Writing response…" : "Thinking…"}
+            </span>
+          )}
+          {message.toolCalls && message.toolCalls.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {message.toolCalls.map((tc, i) => (
+                <Badge key={i} variant="secondary" className="text-xs font-mono gap-1">
+                  <Zap size={10} />
+                  {tc.name}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -75,8 +127,13 @@ export function ChatPanel({ messages, isStreaming, error, onSend, onStop, onClea
   }
 
   function handleKey(e: React.KeyboardEvent) {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
   }
+
+  const lastMsgId = messages.length > 0 ? messages[messages.length - 1].id : null;
 
   return (
     <div className="flex flex-col h-full bg-sidebar">
@@ -84,7 +141,12 @@ export function ChatPanel({ messages, isStreaming, error, onSend, onStop, onClea
       <div className="flex items-center justify-between px-4 py-3">
         <span className="text-sm font-semibold">Chat</span>
         {messages.length > 0 && (
-          <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground" onClick={onClear}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 text-muted-foreground"
+            onClick={onClear}
+          >
             <Trash2 size={13} />
           </Button>
         )}
@@ -116,7 +178,13 @@ export function ChatPanel({ messages, isStreaming, error, onSend, onStop, onClea
           </div>
         ) : (
           <div className="py-2">
-            {messages.map((m) => <MessageBubble key={m.id} message={m} />)}
+            {messages.map((m) => (
+              <MessageBubble
+                key={m.id}
+                message={m}
+                isStreaming={isStreaming && m.id === lastMsgId}
+              />
+            ))}
             <div ref={bottomRef} />
           </div>
         )}
@@ -150,7 +218,15 @@ export function ChatPanel({ messages, isStreaming, error, onSend, onStop, onClea
             disabled={!isStreaming && !input.trim()}
             className="h-7 px-3 text-xs gap-1.5"
           >
-            {isStreaming ? <><Square size={11} /> Stop</> : <><Send size={11} /> Send</>}
+            {isStreaming ? (
+              <>
+                <Square size={11} /> Stop
+              </>
+            ) : (
+              <>
+                <Send size={11} /> Send
+              </>
+            )}
           </Button>
         </div>
       </div>

@@ -49,7 +49,11 @@ async def run_design_workflow(
         async for chunk in stream_response(provider, conversation, tool_defs, system):
             chunk_type = chunk["type"]
 
-            if chunk_type == "text":
+            if chunk_type == "thinking":
+                # Forward thinking chunks straight to the client — don't add to conversation
+                yield {"type": "thinking", "content": chunk["content"]}
+
+            elif chunk_type == "text":
                 accumulated_text += chunk["content"]
                 yield {"type": "text", "content": chunk["content"]}
 

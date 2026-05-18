@@ -3,6 +3,7 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   timestamp: number;
+  thinking?: string;
   toolCalls?: ToolCall[];
 }
 

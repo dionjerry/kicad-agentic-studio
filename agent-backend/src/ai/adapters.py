@@ -11,6 +11,13 @@ from src.settings.config import AIProvider
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
+# Models that support extended thinking
+_THINKING_MODELS = ("claude-sonnet", "claude-opus", "claude-3-7")
+
+
+def _supports_thinking(model: str) -> bool:
+    return any(m in model for m in _THINKING_MODELS)
+
 
 async def stream_claude(
     provider: AIProvider,
@@ -18,12 +25,13 @@ async def stream_claude(
     tools: list[dict[str, Any]] | None = None,
     system: str | None = None,
 ) -> AsyncIterator[dict[str, Any]]:
-    """Stream a response from Claude API."""
+    """Stream a response from Claude API, including extended thinking."""
     client = anthropic.AsyncAnthropic(api_key=provider.api_key)
+    model = provider.model or "claude-sonnet-4-6"
 
     kwargs: dict[str, Any] = {
-        "model": provider.model or "claude-opus-4-5",
-        "max_tokens": 8096,
+        "model": model,
+        "max_tokens": 16000,
         "messages": messages,
         "stream": True,
     }
@@ -31,27 +39,30 @@ async def stream_claude(
         kwargs["system"] = system
     if tools:
         kwargs["tools"] = tools
+    if _supports_thinking(model):
+        kwargs["thinking"] = {"type": "enabled", "budget_tokens": 8000}
 
     async with client.messages.stream(**kwargs) as stream:
         async for event in stream:
-            if hasattr(event, "type"):
-                if event.type == "content_block_delta":
-                    if hasattr(event.delta, "text"):
-                        yield {"type": "text", "content": event.delta.text}
-                    elif hasattr(event.delta, "partial_json"):
-                        yield {"type": "tool_input", "content": event.delta.partial_json}
-                elif event.type == "content_block_start":
-                    if (
-                        hasattr(event.content_block, "type")
-                        and event.content_block.type == "tool_use"
-                    ):
-                        yield {
-                            "type": "tool_start",
-                            "name": event.content_block.name,
-                            "id": event.content_block.id,
-                        }
-                elif event.type == "message_stop":
-                    yield {"type": "done"}
+            if not hasattr(event, "type"):
+                continue
+
+            if event.type == "content_block_start":
+                cb = event.content_block
+                if hasattr(cb, "type") and cb.type == "tool_use":
+                    yield {"type": "tool_start", "name": cb.name, "id": cb.id}
+
+            elif event.type == "content_block_delta":
+                delta = event.delta
+                if hasattr(delta, "text"):
+                    yield {"type": "text", "content": delta.text}
+                elif hasattr(delta, "thinking"):
+                    yield {"type": "thinking", "content": delta.thinking}
+                elif hasattr(delta, "partial_json"):
+                    yield {"type": "tool_input", "content": delta.partial_json}
+
+            elif event.type == "message_stop":
+                yield {"type": "done"}
 
 
 async def stream_openai(
@@ -85,6 +96,10 @@ async def stream_openai(
         delta = chunk.choices[0].delta if chunk.choices else None
         if delta is None:
             continue
+        # reasoning_content — supported by DeepSeek R1, some OpenRouter models
+        reasoning = getattr(delta, "reasoning_content", None)
+        if reasoning:
+            yield {"type": "thinking", "content": reasoning}
         if delta.content:
             yield {"type": "text", "content": delta.content}
         if delta.tool_calls:
