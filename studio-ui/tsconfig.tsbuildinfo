@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/vite-env.d.ts","./src/components/chatpanel.tsx","./src/components/schematicviewer.tsx","./src/components/settingsmodal.tsx","./src/components/simulationpanel.tsx","./src/components/threedviewer.tsx","./src/hooks/usechat.ts","./src/hooks/usesettings.ts"],"version":"6.0.3"}
