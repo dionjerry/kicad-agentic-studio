@@ -1,7 +1,5 @@
 """Tests for simulation tools — no ngspice required for most tests."""
 
-import json
-import os
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -13,12 +11,10 @@ from kicad_mcp.tools.schematic_tools import (
     add_power_symbol,
 )
 from kicad_mcp.tools.simulation_tools import (
-    ANALYSIS_AC,
     ANALYSIS_DC,
     ANALYSIS_OP,
     ANALYSIS_TRAN,
     _build_spice_netlist,
-    _find_ngspice,
     _parse_ngspice_output,
     _parse_schematic_components,
     _parse_value,
@@ -191,9 +187,11 @@ def test_simulate_circuit_op_mocked(populated_sch):
         m.stderr = ""
         return m
 
-    with patch("kicad_mcp.tools.simulation_tools._find_ngspice", return_value="/usr/bin/ngspice"):
-        with patch("subprocess.run", side_effect=fake_run):
-            result = simulate_circuit(populated_sch, analysis_type=ANALYSIS_OP, supply_voltage=5.0)
+    with (
+        patch("kicad_mcp.tools.simulation_tools._find_ngspice", return_value="/usr/bin/ngspice"),
+        patch("subprocess.run", side_effect=fake_run),
+    ):
+        result = simulate_circuit(populated_sch, analysis_type=ANALYSIS_OP, supply_voltage=5.0)
 
     assert result["success"] is True
     assert result["analysis_type"] == ANALYSIS_OP
@@ -205,11 +203,10 @@ def test_simulate_circuit_op_mocked(populated_sch):
 def test_simulate_circuit_timeout(populated_sch):
     import subprocess
 
-    with patch("kicad_mcp.tools.simulation_tools._find_ngspice", return_value="/usr/bin/ngspice"):
-        with patch(
-            "subprocess.run",
-            side_effect=subprocess.TimeoutExpired(cmd="ngspice", timeout=60),
-        ):
-            result = simulate_circuit(populated_sch)
+    with (
+        patch("kicad_mcp.tools.simulation_tools._find_ngspice", return_value="/usr/bin/ngspice"),
+        patch("subprocess.run", side_effect=subprocess.TimeoutExpired(cmd="ngspice", timeout=60)),
+    ):
+        result = simulate_circuit(populated_sch)
     assert result["success"] is False
     assert "timed out" in result["error"]

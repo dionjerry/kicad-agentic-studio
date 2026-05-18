@@ -43,7 +43,7 @@ def _lcsc_request(url: str, params: dict[str, Any]) -> dict[str, Any] | None:
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT) as resp:
+        with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT) as resp:  # nosec B310 — URL is always https:// (constructed from _LCSC_*_URL constants)
             return json.loads(resp.read().decode())
     except urllib.error.HTTPError as e:
         logger.warning(f"LCSC API HTTP error {e.code}: {e.reason}")

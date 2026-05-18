@@ -1,7 +1,6 @@
 """Tests for component search tools — network calls mocked."""
 
 import json
-from io import BytesIO
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -18,7 +17,6 @@ from kicad_mcp.tools.schematic_tools import (
     add_component,
     add_power_symbol,
 )
-
 
 # ---------------------------------------------------------------------------
 # Fixtures

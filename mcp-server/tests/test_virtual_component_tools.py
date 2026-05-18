@@ -63,7 +63,7 @@ def test_build_symbol_def_contains_rectangle():
 
 
 def test_build_symbol_def_correct_pin_count():
-    pins = [("P{}".format(i), str(i), "bidirectional") for i in range(10)]
+    pins = [(f"P{i}", str(i), "bidirectional") for i in range(10)]
     sym = _build_symbol_def("custom:Big", "Big IC", pins)
     assert sym.count("(pin ") == 10
 
