@@ -57,6 +57,20 @@ uv.lock
 # Pre-commit
 .pre-commit-config.yaml
 
+# Environment files (never commit)
+.env.dev
+.env.staging
+.env.prod
+
+# Node
+node_modules/
+dist/
+
+# Electron build output
+out/
+release/
+electron/dist/
+
 # KiCad backup files
 *-backups/
 fp-info-cache
