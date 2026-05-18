@@ -4,9 +4,12 @@ import type { ChatMessage, ToolCall } from "../types";
 interface UseChatOptions {
   backendUrl: string;
   projectPath?: string;
+  provider?: string;
+  apiKey?: string;
+  model?: string;
 }
 
-export function useChat({ backendUrl, projectPath }: UseChatOptions) {
+export function useChat({ backendUrl, projectPath, provider, apiKey, model }: UseChatOptions) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +27,6 @@ export function useChat({ backendUrl, projectPath }: UseChatOptions) {
         content,
         timestamp: Date.now(),
       };
-      setMessages((prev) => [...prev, userMsg]);
 
       const assistantId = crypto.randomUUID();
       const assistantMsg: ChatMessage = {
@@ -34,28 +36,35 @@ export function useChat({ backendUrl, projectPath }: UseChatOptions) {
         timestamp: Date.now(),
         toolCalls: [],
       };
-      setMessages((prev) => [...prev, assistantMsg]);
+
+      // Capture current messages before setState (closure captures stale state intentionally)
+      const historyMessages = messages;
+
+      setMessages((prev) => [...prev, userMsg, assistantMsg]);
       setIsStreaming(true);
       abortRef.current = false;
 
-      // Connect via WebSocket for streaming
-      const wsUrl = backendUrl
-        .replace(/^http/, "ws")
-        .replace(/^https/, "wss");
+      const wsUrl = backendUrl.replace(/^http/, "ws").replace(/^https/, "wss");
 
       try {
-        const ws = new WebSocket(`${wsUrl}/chat`);
+        const ws = new WebSocket(`${wsUrl}/chat/ws`);
         wsRef.current = ws;
 
         ws.onopen = () => {
+          // Send history + new user message to backend
+          const history = historyMessages
+            .filter((m) => m.content)
+            .slice(-20)
+            .map((m) => ({ role: m.role, content: m.content }));
+
           ws.send(
             JSON.stringify({
-              message: content,
-              projectPath,
-              history: messages.slice(-10).map((m) => ({
-                role: m.role,
-                content: m.content,
-              })),
+              type: "message",
+              messages: [...history, { role: "user", content }],
+              project_path: projectPath ?? null,
+              provider: provider ?? "claude",
+              api_key: apiKey ?? "",
+              model: model ?? "claude-sonnet-4-6",
             })
           );
         };
@@ -68,24 +77,48 @@ export function useChat({ backendUrl, projectPath }: UseChatOptions) {
           try {
             const data = JSON.parse(event.data as string) as {
               type: string;
-              token?: string;
-              tool?: ToolCall;
-              error?: string;
+              content?: string;
+              name?: string;
+              id?: string;
+              result?: string;
+              message?: string;
             };
 
-            if (data.type === "token" && data.token) {
+            if (data.type === "text" && data.content) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId ? { ...m, content: m.content + data.content! } : m
+                )
+              );
+            } else if (data.type === "tool_call" && data.name) {
+              const newTc: ToolCall = {
+                id: data.id ?? crypto.randomUUID(),
+                name: data.name,
+                result: {},
+              };
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantId
-                    ? { ...m, content: m.content + data.token }
+                    ? { ...m, toolCalls: [...(m.toolCalls ?? []), newTc] }
                     : m
                 )
               );
-            } else if (data.type === "tool_call" && data.tool) {
+            } else if (data.type === "tool_result" && data.id) {
+              let parsedResult: Record<string, unknown> = {};
+              try {
+                parsedResult = JSON.parse(data.result ?? "{}") as Record<string, unknown>;
+              } catch {
+                parsedResult = { text: data.result ?? "" };
+              }
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantId
-                    ? { ...m, toolCalls: [...(m.toolCalls ?? []), data.tool!] }
+                    ? {
+                        ...m,
+                        toolCalls: (m.toolCalls ?? []).map((tc) =>
+                          tc.id === data.id ? { ...tc, result: parsedResult } : tc
+                        ),
+                      }
                     : m
                 )
               );
@@ -93,7 +126,7 @@ export function useChat({ backendUrl, projectPath }: UseChatOptions) {
               setIsStreaming(false);
               ws.close();
             } else if (data.type === "error") {
-              setError(data.error ?? "Unknown error");
+              setError(data.message ?? "Unknown error from backend");
               setIsStreaming(false);
               ws.close();
             }
@@ -103,7 +136,7 @@ export function useChat({ backendUrl, projectPath }: UseChatOptions) {
         };
 
         ws.onerror = () => {
-          setError("Connection to agent backend failed. Is it running?");
+          setError("Connection to agent backend failed. Is it running on " + backendUrl + "?");
           setIsStreaming(false);
         };
 
@@ -115,7 +148,7 @@ export function useChat({ backendUrl, projectPath }: UseChatOptions) {
         setIsStreaming(false);
       }
     },
-    [backendUrl, isStreaming, messages, projectPath]
+    [backendUrl, isStreaming, messages, projectPath, provider, apiKey, model]
   );
 
   const stop = useCallback(() => {

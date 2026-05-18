@@ -64,14 +64,13 @@ def save_config(config: AppConfig) -> None:
 
 class Settings(BaseSettings):
     host: str = "127.0.0.1"
-    port: int = 8765
+    port: int = 3000
     debug: bool = False
     mcp_server_path: str = str(
         Path(__file__).parent.parent.parent.parent / "mcp-server" / "main.py"
     )
 
-    class Config:
-        env_prefix = "KICAD_STUDIO_"
+    model_config = {"env_prefix": "KICAD_STUDIO_"}
 
 
 settings = Settings()

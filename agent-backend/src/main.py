@@ -1,14 +1,18 @@
 """KiCad Agentic Studio — FastAPI backend."""
 
+import json
+import os
 from contextlib import asynccontextmanager
+from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
 from src.chat.projects_router import router as projects_router
 from src.chat.router import router as chat_router
 from src.chat.settings_router import router as settings_router
-from src.mcp.client import init_mcp_client, shutdown_mcp_client
+from src.mcp.client import get_mcp_client, init_mcp_client, shutdown_mcp_client
 from src.settings.config import settings
 
 
@@ -35,7 +39,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000"],
+    allow_origins=["http://localhost:5173", "http://localhost:3000", "http://localhost:5174"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -49,3 +53,37 @@ app.include_router(projects_router)
 @app.get("/health")
 async def health() -> dict:
     return {"status": "ok", "version": "0.1.0"}
+
+
+@app.post("/api/mcp/tool")
+async def call_mcp_tool(body: dict[str, Any]) -> dict[str, Any]:
+    """Call an MCP tool directly — used by ThreeDViewer and SimulationPanel."""
+    tool_name = body.get("tool")
+    args = body.get("args", {})
+    if not tool_name:
+        raise HTTPException(status_code=400, detail="Missing 'tool' field")
+    try:
+        mcp = get_mcp_client()
+        result = await mcp.call_tool(tool_name, args)
+        # Try to parse result as JSON for structured data
+        if isinstance(result, str):
+            try:
+                return json.loads(result)
+            except Exception:
+                return {"success": True, "result": result}
+        return result if isinstance(result, dict) else {"success": True, "result": result}
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@app.get("/api/files/serve")
+async def serve_file(path: str) -> FileResponse:
+    """Serve a local file — used by kicanvas to load .kicad_sch files."""
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="File not found")
+    # Basic path traversal protection: path must be absolute
+    if not os.path.isabs(path):
+        raise HTTPException(status_code=400, detail="Path must be absolute")
+    return FileResponse(path)

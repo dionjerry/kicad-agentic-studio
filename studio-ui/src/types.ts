@@ -7,6 +7,7 @@ export interface ChatMessage {
 }
 
 export interface ToolCall {
+  id: string;
   name: string;
   result: Record<string, unknown>;
 }

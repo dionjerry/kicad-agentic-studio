@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-import sys
+from pathlib import Path
 from typing import Any
 
 
@@ -16,12 +16,20 @@ class MCPClient:
         self._lock = asyncio.Lock()
 
     async def start(self) -> None:
+        mcp_dir = str(Path(self.server_script).parent)
+        venv_python = Path(mcp_dir) / ".venv" / "bin" / "python"
+        if venv_python.exists():
+            cmd = [str(venv_python), self.server_script]
+        else:
+            # Fallback: use uv run from the mcp-server directory
+            cmd = ["uv", "run", "--directory", mcp_dir, "python", self.server_script]
+
         self._process = await asyncio.create_subprocess_exec(
-            sys.executable,
-            self.server_script,
+            *cmd,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            cwd=mcp_dir,
         )
         await self._initialize()
 
@@ -57,6 +65,15 @@ class MCPClient:
                 except json.JSONDecodeError:
                     continue
 
+    async def _notify(self, method: str, params: dict[str, Any] | None = None) -> None:
+        """Send a JSON-RPC notification (no id, no response expected)."""
+        notification: dict[str, Any] = {"jsonrpc": "2.0", "method": method}
+        if params:
+            notification["params"] = params
+        payload = (json.dumps(notification) + "\n").encode()
+        self._process.stdin.write(payload)
+        await self._process.stdin.drain()
+
     async def _initialize(self) -> None:
         await self._send(
             "initialize",
@@ -66,7 +83,7 @@ class MCPClient:
                 "clientInfo": {"name": "kicad-agentic-studio", "version": "0.1.0"},
             },
         )
-        await self._send("notifications/initialized")
+        await self._notify("notifications/initialized")
 
     async def list_tools(self) -> list[dict[str, Any]]:
         result = await self._send("tools/list")

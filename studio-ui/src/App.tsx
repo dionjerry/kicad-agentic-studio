@@ -21,6 +21,9 @@ export default function App() {
   const { messages, isStreaming, error, sendMessage, stop, clear } = useChat({
     backendUrl: settings.agentBackendUrl,
     projectPath: project?.path,
+    provider: settings.apiProvider,
+    apiKey: settings.apiKey,
+    model: settings.model,
   });
 
   // Extract latest schematic/project paths from AI tool call results
