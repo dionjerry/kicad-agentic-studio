@@ -36,6 +36,7 @@ from kicad_mcp.tools.pattern_tools import register_pattern_tools
 
 # Import tool handlers
 from kicad_mcp.tools.project_tools import register_project_tools
+from kicad_mcp.tools.schematic_tools import register_schematic_tools
 
 # Track cleanup handlers
 cleanup_handlers = []
@@ -160,6 +161,7 @@ def create_server() -> FastMCP:
     register_bom_tools(mcp)
     register_netlist_tools(mcp)
     register_pattern_tools(mcp)
+    register_schematic_tools(mcp)
 
     # Register prompts
     logging.info("Registering prompts...")
