@@ -360,9 +360,21 @@ def create_pcb(
 
     # Place components in a grid, left to right
     footprint_lines = ""
-    x, y = 20.0, 20.0
-    x_step = 15.0
+    x_start, y_center = 20.0, 20.0
+    x_step = 25.0  # generous spacing — handles large footprints like coin cell holders
     skipped: list[str] = []
+
+    # Auto-size board to fit all components with margin
+    placed_count_est = sum(
+        1 for c in components
+        if (c.get("footprint") or _DEFAULT_FOOTPRINTS.get(c.get("lib_id", ""), "") or _fallback_footprint(c.get("lib_id", "")))
+    )
+    min_board_w = x_start + max(placed_count_est, 1) * x_step + x_start
+    min_board_h = 45.0
+    board_width_mm = max(board_width_mm, min_board_w)
+    board_height_mm = max(board_height_mm, min_board_h)
+
+    x, y = x_start, y_center
 
     for comp in components:
         ref = comp.get("reference", "U1")
@@ -849,6 +861,16 @@ def add_footprint_to_pcb(
     pcb_path = os.path.expanduser(pcb_path)
     if not os.path.exists(pcb_path):
         return {"success": False, "error": f"PCB not found: {pcb_path}"}
+
+    # Guard: refuse to add a duplicate reference
+    existing = read_pcb(pcb_path)
+    if existing.get("success"):
+        existing_refs = {c["reference"] for c in existing.get("components", [])}
+        if reference in existing_refs:
+            return {
+                "success": False,
+                "error": f"{reference} already exists in the PCB. Use update_footprint to change its footprint, or call create_pcb to rebuild the whole layout.",
+            }
 
     # Resolve footprint
     if not footprint:

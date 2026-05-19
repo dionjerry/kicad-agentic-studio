@@ -37,196 +37,290 @@ interface ThreeDViewerProps {
   pcbPath?: string | null;
 }
 
-// ─── PCB 3D Scene ────────────────────────────────────────────────────────────
+// ─── Colours ─────────────────────────────────────────────────────────────────
+const PCB_GREEN  = "#1e5c2e";
+const PAD_GOLD   = "#c8930a";
+const SILK_WHITE = "#e0e0e0";
+const BOARD_T    = 1.6;
 
-const PCB_GREEN = new THREE.Color("#1a6b3a");
-const PAD_GOLD  = new THREE.Color("#d4a017");
-const SILK_WHITE = new THREE.Color("#e8e8e8");
-const BOARD_THICKNESS = 1.6;
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function PcbBoard({ data }: { data: BoardData }) {
+function kicadToThree(kx: number, ky: number, boardW: number, boardH: number) {
+  // KiCad: origin top-left, Y down → Three.js: origin center, Y up
+  return { x: kx - boardW / 2, y: -(ky - boardH / 2) };
+}
+
+function componentKind(fp: string) {
+  const f = fp.toLowerCase();
+  if (f.includes("led"))                                    return "led";
+  if (f.includes("r_axial") || f.includes("resistor"))     return "resistor";
+  if (f.includes("cp_radial") || f.includes("capacitor"))  return "capacitor";
+  if (f.includes("to-92") || f.includes("to92"))           return "to92";
+  if (f.includes("to-220") || f.includes("to220"))         return "to220";
+  if (f.includes("dip") || f.includes("soic"))             return "ic";
+  if (f.includes("battery") || f.includes("keystone"))     return "battery";
+  if (f.includes("sw_") || f.includes("switch") || f.includes("push")) return "switch";
+  if (f.includes("crystal"))                               return "crystal";
+  if (f.includes("connector") || f.includes("pinheader"))  return "connector";
+  return "generic";
+}
+
+// ─── Individual component shapes ─────────────────────────────────────────────
+
+function ComponentBody({ kind, value }: { kind: string; value: string }) {
+  switch (kind) {
+    case "resistor":
+      // Horizontal axial resistor — cylinder rotated 90° around Z
+      return (
+        <group>
+          <mesh rotation={[0, 0, Math.PI / 2]} position={[0, 0, 1.25]} castShadow>
+            <cylinderGeometry args={[1.25, 1.25, 6.5, 14]} />
+            <meshStandardMaterial color="#c8a96e" roughness={0.65} />
+          </mesh>
+          {/* Lead wires */}
+          {[-4.5, 4.5].map((ox) => (
+            <mesh key={ox} rotation={[0, 0, Math.PI / 2]} position={[ox, 0, 0.4]} castShadow>
+              <cylinderGeometry args={[0.25, 0.25, 2.0, 8]} />
+              <meshStandardMaterial color="#aaaaaa" roughness={0.3} metalness={0.8} />
+            </mesh>
+          ))}
+          {/* Colour bands */}
+          {[-1.5, -0.5, 0.5, 2.0].map((bx, i) => (
+            <mesh key={i} rotation={[0, 0, Math.PI / 2]} position={[bx, 0, 1.25]} castShadow>
+              <cylinderGeometry args={[1.26, 1.26, 0.6, 14]} />
+              <meshStandardMaterial color={["#d4a017", "#a0522d", "#cc4400", "#c8c8c8"][i]} roughness={0.5} />
+            </mesh>
+          ))}
+        </group>
+      );
+
+    case "led":
+      return (
+        <group>
+          {/* Flat base */}
+          <mesh position={[0, 0, 0.6]} castShadow>
+            <cylinderGeometry args={[1.5, 1.5, 1.2, 16]} />
+            <meshStandardMaterial color="#cc2222" roughness={0.3} metalness={0.05} />
+          </mesh>
+          {/* Dome */}
+          <mesh position={[0, 0, 1.5]} castShadow>
+            <sphereGeometry args={[1.5, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+            <meshStandardMaterial color="#ee3333" roughness={0.15} transparent opacity={0.85} emissive="#ff2200" emissiveIntensity={0.4} />
+          </mesh>
+        </group>
+      );
+
+    case "capacitor":
+      return (
+        <mesh position={[0, 0, 2.5]} castShadow>
+          <cylinderGeometry args={[2.5, 2.5, 5.0, 16]} />
+          <meshStandardMaterial color="#3355aa" roughness={0.5} metalness={0.2} />
+        </mesh>
+      );
+
+    case "to92":
+      return (
+        <group>
+          <mesh position={[0, 0, 1.8]} castShadow>
+            <cylinderGeometry args={[2.1, 2.1, 3.6, 3]} />
+            <meshStandardMaterial color="#1a1a1a" roughness={0.6} />
+          </mesh>
+          {/* Flat face marker */}
+          <mesh position={[0, -2.1, 1.8]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <planeGeometry args={[4.2, 3.6]} />
+            <meshStandardMaterial color="#2a2a2a" roughness={0.7} />
+          </mesh>
+        </group>
+      );
+
+    case "to220":
+      return (
+        <group>
+          <mesh position={[0, 0, 2.5]} castShadow>
+            <boxGeometry args={[6.6, 4.5, 5.0]} />
+            <meshStandardMaterial color="#1a1a1a" roughness={0.6} />
+          </mesh>
+          {/* Metal tab */}
+          <mesh position={[0, -2.25, 4.0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <boxGeometry args={[6.6, 3.5, 0.3]} />
+            <meshStandardMaterial color="#aaaaaa" roughness={0.3} metalness={0.9} />
+          </mesh>
+        </group>
+      );
+
+    case "ic":
+      return (
+        <group>
+          <mesh position={[0, 0, 2.0]} castShadow>
+            <boxGeometry args={[8.0, 6.5, 4.0]} />
+            <meshStandardMaterial color="#111111" roughness={0.5} />
+          </mesh>
+          {/* Pin-1 marker dot */}
+          <mesh position={[-3.5, 2.5, 4.05]} castShadow>
+            <circleGeometry args={[0.5, 12]} />
+            <meshStandardMaterial color="#888888" />
+          </mesh>
+          {/* Label stripe */}
+          <mesh position={[0, 0, 4.05]} castShadow>
+            <planeGeometry args={[6.0, 1.5]} />
+            <meshStandardMaterial color={SILK_WHITE} />
+          </mesh>
+        </group>
+      );
+
+    case "battery":
+      // Coin cell (CR2032) — cylinder axis must be Z (rotate X by 90°), otherwise
+      // the default Y-axis cylinder lies sideways and its curved surface clips through the PCB.
+      return (
+        <group>
+          <mesh position={[0, 0, 1.6]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <cylinderGeometry args={[10, 10, 3.2, 32]} />
+            <meshStandardMaterial color="#888888" roughness={0.4} metalness={0.6} />
+          </mesh>
+          {/* + terminal nub */}
+          <mesh position={[0, 0, 3.3]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <cylinderGeometry args={[2.5, 2.5, 0.4, 16]} />
+            <meshStandardMaterial color="#cccccc" metalness={0.9} roughness={0.2} />
+          </mesh>
+        </group>
+      );
+
+    case "switch":
+      return (
+        <group>
+          <mesh position={[0, 0, 1.5]} castShadow>
+            <boxGeometry args={[10, 4.5, 3.0]} />
+            <meshStandardMaterial color="#2244aa" roughness={0.5} />
+          </mesh>
+          {/* Actuator */}
+          <mesh position={[0, 0, 3.2]} castShadow>
+            <boxGeometry args={[5, 4, 1.0]} />
+            <meshStandardMaterial color="#446ecc" roughness={0.4} />
+          </mesh>
+        </group>
+      );
+
+    case "connector":
+      return (
+        <mesh position={[0, 0, 2.5]} castShadow>
+          <boxGeometry args={[7.62, 4.0, 5.0]} />
+          <meshStandardMaterial color="#ffffff" roughness={0.6} />
+        </mesh>
+      );
+
+    case "crystal":
+      return (
+        <mesh position={[0, 0, 2.5]} castShadow>
+          <boxGeometry args={[5.0, 3.0, 5.0]} />
+          <meshStandardMaterial color="#c8c8c8" roughness={0.3} metalness={0.7} />
+        </mesh>
+      );
+
+    default:
+      return (
+        <mesh position={[0, 0, 1.5]} castShadow>
+          <boxGeometry args={[4.0, 4.0, 3.0]} />
+          <meshStandardMaterial color="#666688" roughness={0.5} />
+        </mesh>
+      );
+  }
+}
+
+// ─── Board with all components ─────────────────────────────────────────────
+
+function PcbScene({ data }: { data: BoardData }) {
   const { width, height } = data.board;
-  const cx = width / 2;
-  const cy = height / 2;
 
   return (
     <group>
-      {/* Board substrate */}
+      {/* PCB substrate */}
       <mesh position={[0, 0, 0]} receiveShadow castShadow>
-        <boxGeometry args={[width, height, BOARD_THICKNESS]} />
-        <meshStandardMaterial color={PCB_GREEN} roughness={0.6} metalness={0.1} />
+        <boxGeometry args={[width, height, BOARD_T]} />
+        <meshStandardMaterial color={PCB_GREEN} roughness={0.55} metalness={0.05} />
       </mesh>
 
-      {/* Components */}
-      {data.components.map((comp) => (
-        <ComponentMesh
-          key={comp.reference}
-          comp={comp}
-          boardCx={cx}
-          boardCy={cy}
-          boardThickness={BOARD_THICKNESS}
-        />
-      ))}
-    </group>
-  );
-}
+      {/* Top copper layer tint */}
+      <mesh position={[0, 0, BOARD_T / 2 + 0.01]}>
+        <planeGeometry args={[width - 0.5, height - 0.5]} />
+        <meshStandardMaterial color="#1e6b35" roughness={0.4} transparent opacity={0.4} />
+      </mesh>
 
-function ComponentMesh({
-  comp,
-  boardCx,
-  boardCy,
-  boardThickness,
-}: {
-  comp: Component;
-  boardCx: number;
-  boardCy: number;
-  boardThickness: number;
-}) {
-  // KiCad coords: origin top-left, Y grows down. Three.js: Y grows up.
-  const tx = comp.x - boardCx;
-  const ty = -(comp.y - boardCy);
-  const tz = boardThickness / 2;
-  const fp = comp.footprint.toLowerCase();
-
-  // Pick component appearance by footprint type
-  const isTHT = comp.pads.some((p) => p.type === "thru_hole");
-  const isLED = fp.includes("led");
-  const isIC = fp.includes("dip") || fp.includes("soic") || fp.includes("tqfp");
-  const isRes = fp.includes("resistor") || fp.includes("r_axial");
-  const isCap = fp.includes("capacitor") || fp.includes("cp_radial");
-  const isTO = fp.includes("to-92") || fp.includes("to-220");
-
-  // Body dimensions (rough approximations from footprint)
-  let bw = 3.5, bh = 3.5, bd = 2.5;
-  if (isRes)  { bw = 6.0; bh = 2.5; bd = 2.5; }
-  if (isCap)  { bw = 5.0; bh = 5.0; bd = 5.0; }
-  if (isLED)  { bw = 3.0; bh = 3.0; bd = 4.5; }
-  if (isIC)   { bw = 8.0; bh = 6.5; bd = 3.5; }
-  if (isTO)   { bw = 5.0; bh = 4.5; bd = 4.0; }
-
-  const bodyColor = isLED
-    ? new THREE.Color("#cc2222")
-    : isIC
-    ? new THREE.Color("#222222")
-    : isRes
-    ? new THREE.Color("#d4b483")
-    : isCap
-    ? new THREE.Color("#3366bb")
-    : isTO
-    ? new THREE.Color("#444444")
-    : new THREE.Color("#888888");
-
-  return (
-    <group position={[tx, ty, tz]} rotation={[0, 0, (-comp.angle * Math.PI) / 180]}>
-      {/* Component body */}
-      {isRes ? (
-        // Cylindrical resistor body
-        <mesh position={[0, 0, bd / 2]} castShadow>
-          <cylinderGeometry args={[1.25, 1.25, bw, 12]} />
-          <meshStandardMaterial color={bodyColor} roughness={0.7} />
-        </mesh>
-      ) : isLED ? (
-        // Dome LED
-        <mesh position={[0, 0, bd / 2]} castShadow>
-          <sphereGeometry args={[1.5, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          <meshStandardMaterial color={bodyColor} roughness={0.2} metalness={0.1} emissive={bodyColor} emissiveIntensity={0.3} />
-        </mesh>
-      ) : (
-        <mesh position={[0, 0, bd / 2]} castShadow>
-          <boxGeometry args={[bw, bh, bd]} />
-          <meshStandardMaterial color={bodyColor} roughness={0.5} metalness={isIC ? 0.1 : 0.0} />
-        </mesh>
-      )}
-
-      {/* THT lead holes — gold rings on board surface */}
-      {isTHT && comp.pads.map((pad) => {
-        const px = pad.x - (comp.x);
-        const py = -(pad.y - comp.y);
-        const r = Math.min(pad.w, pad.h) * 0.4;
+      {/* Placed components */}
+      {data.components.map((comp) => {
+        const { x: tx, y: ty } = kicadToThree(comp.x, comp.y, width, height);
+        const kind = componentKind(comp.footprint);
         return (
-          <mesh key={pad.number} position={[px - tx + tx, py - ty + ty - ty, -BOARD_THICKNESS / 2 - 0.01]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[r, r * 0.35, 8, 16]} />
-            <meshStandardMaterial color={PAD_GOLD} roughness={0.3} metalness={0.9} />
-          </mesh>
+          <group
+            key={comp.reference}
+            position={[tx, ty, BOARD_T / 2]}
+            rotation={[0, 0, (-comp.angle * Math.PI) / 180]}
+          >
+            <ComponentBody kind={kind} value={comp.value} />
+          </group>
         );
       })}
 
-      {/* Reference label plane */}
-      <mesh position={[0, bh / 2 + 0.3, bd + 0.1]}>
-        <planeGeometry args={[Math.max(bw * 0.9, 2), 1]} />
-        <meshStandardMaterial color={SILK_WHITE} transparent opacity={0.7} />
-      </mesh>
+      {/* Gold pads on board surface */}
+      {data.components.flatMap((comp) =>
+        comp.pads.map((pad) => {
+          const { x: px, y: py } = kicadToThree(pad.x, pad.y, width, height);
+          return (
+            <mesh key={`${comp.reference}-${pad.number}`} position={[px, py, BOARD_T / 2 + 0.05]}>
+              {pad.shape === "circle" ? (
+                <cylinderGeometry args={[Math.min(pad.w, pad.h) * 0.42, Math.min(pad.w, pad.h) * 0.42, 0.12, 12]} />
+              ) : (
+                <boxGeometry args={[pad.w * 0.82, pad.h * 0.82, 0.12]} />
+              )}
+              <meshStandardMaterial color={PAD_GOLD} roughness={0.25} metalness={0.9} />
+            </mesh>
+          );
+        })
+      )}
     </group>
   );
 }
 
-// Pads on board surface (for SMD components or better THT rendering)
-function BoardPads({ data }: { data: BoardData }) {
-  const cx = data.board.width / 2;
-  const cy = data.board.height / 2;
-  const z = BOARD_THICKNESS / 2 + 0.05;
+// ─── Camera auto-fit ──────────────────────────────────────────────────────────
 
-  return (
-    <>
-      {data.components.flatMap((comp) =>
-        comp.pads
-          .filter((p) => p.type === "thru_hole" || p.type === "smd")
-          .map((pad) => {
-            const px = pad.x - cx;
-            const py = -(pad.y - cy);
-            return (
-              <mesh key={`${comp.reference}-${pad.number}`} position={[px, py, z]}>
-                {pad.shape === "circle" ? (
-                  <cylinderGeometry args={[pad.w * 0.45, pad.w * 0.45, 0.1, 12]} />
-                ) : (
-                  <boxGeometry args={[pad.w * 0.9, pad.h * 0.9, 0.1]} />
-                )}
-                <meshStandardMaterial color={PAD_GOLD} roughness={0.3} metalness={0.9} />
-              </mesh>
-            );
-          })
-      )}
-    </>
-  );
-}
-
-function CameraRig({ boardData }: { boardData: BoardData | null }) {
+function CameraFit({ data }: { data: BoardData | null }) {
   const { camera } = useThree();
   const fitted = useRef(false);
 
   useEffect(() => {
-    if (!boardData || fitted.current) return;
-    const { width, height } = boardData.board;
+    if (!data || fitted.current) return;
+    const { width, height } = data.board;
     const diag = Math.sqrt(width * width + height * height);
-    camera.position.set(width * 0.4, -height * 0.6, diag * 0.8);
+    camera.position.set(width * 0.3, -diag * 0.6, diag * 0.75);
     camera.lookAt(0, 0, 0);
     fitted.current = true;
-  }, [boardData, camera]);
+  }, [data, camera]);
 
   return null;
 }
 
-// ─── Main Component ──────────────────────────────────────────────────────────
+// ─── Main export ─────────────────────────────────────────────────────────────
 
 export function ThreeDViewer({ projectPath, backendUrl, existingImagePath, pcbPath }: ThreeDViewerProps) {
   const [boardData, setBoardData] = useState<BoardData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<"3d" | "png">("3d");
+  const [showPng, setShowPng] = useState(false);
   const [pngUrl, setPngUrl] = useState<string | null>(null);
 
-  const loadBoardData = useCallback(async (pcb: string) => {
+  const derivedPcbPath = pcbPath ?? (() => {
+    if (!projectPath) return null;
+    const name = projectPath.replace(/\/$/, "").split("/").pop() ?? "";
+    return `${projectPath}/${name}.kicad_pcb`;
+  })();
+
+  const loadBoard = useCallback(async (path: string) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${backendUrl}/api/pcb/board-data?path=${encodeURIComponent(pcb)}`);
+      const res = await fetch(`${backendUrl}/api/pcb/board-data?path=${encodeURIComponent(path)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as BoardData & { success?: boolean };
-      if (data.components?.length === 0) {
-        setError("PCB has no placed components yet.");
-      } else {
-        setBoardData(data);
-      }
+      const data = (await res.json()) as BoardData;
+      setBoardData(data);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -234,18 +328,10 @@ export function ThreeDViewer({ projectPath, backendUrl, existingImagePath, pcbPa
     }
   }, [backendUrl]);
 
-  // Derive PCB path from project or explicit prop
-  const derivedPcbPath = pcbPath ?? (() => {
-    if (!projectPath) return null;
-    const name = projectPath.replace(/\/$/, "").split("/").pop() ?? "";
-    return `${projectPath}/${name}.kicad_pcb`;
-  })();
-
   useEffect(() => {
-    if (derivedPcbPath) void loadBoardData(derivedPcbPath);
-  }, [derivedPcbPath, loadBoardData]);
+    if (derivedPcbPath) void loadBoard(derivedPcbPath);
+  }, [derivedPcbPath, loadBoard]);
 
-  // If AI rendered a PNG, also keep it available as fallback
   useEffect(() => {
     if (existingImagePath) {
       const filename = existingImagePath.split("/").pop() ?? "render.png";
@@ -258,48 +344,37 @@ export function ThreeDViewer({ projectPath, backendUrl, existingImagePath, pcbPa
       <div className="flex flex-col items-center justify-center h-full gap-2 text-muted-foreground">
         <Box size={32} className="opacity-30" />
         <p className="text-sm">No project open</p>
-        <p className="text-xs">Start a conversation to generate a PCB</p>
+        <p className="text-xs">Ask the AI to generate a PCB</p>
       </div>
     );
   }
 
   return (
-    <div className="relative h-full flex flex-col bg-[#1a1a2e]">
+    <div className="relative h-full bg-[#0f0f1a]">
       {/* Toolbar */}
-      <div className="absolute top-2 right-2 z-10 flex gap-1">
+      <div className="absolute top-2 right-2 z-10 flex gap-1.5">
         {pngUrl && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs bg-zinc-900/80 border-zinc-700"
-            onClick={() => setMode(mode === "3d" ? "png" : "3d")}
-          >
-            {mode === "3d" ? "PNG" : "3D"}
+          <Button variant="outline" size="sm" className="h-7 text-xs bg-zinc-900/80 border-zinc-700"
+            onClick={() => setShowPng((v) => !v)}>
+            {showPng ? "3D" : "PNG"}
           </Button>
         )}
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-7 w-7 bg-zinc-900/80 border-zinc-700"
-          onClick={() => derivedPcbPath && void loadBoardData(derivedPcbPath)}
-          title="Reload board"
-        >
+        <Button variant="outline" size="icon" className="h-7 w-7 bg-zinc-900/80 border-zinc-700"
+          onClick={() => derivedPcbPath && void loadBoard(derivedPcbPath)} title="Reload">
           <RotateCcw size={12} />
         </Button>
       </div>
 
       {/* Controls hint */}
-      {boardData && mode === "3d" && (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex gap-3 text-[10px] text-zinc-500 pointer-events-none">
-          <span>🖱 drag to rotate</span>
-          <span>scroll to zoom</span>
-          <span>right-drag to pan</span>
+      {boardData && !showPng && (
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 text-[10px] text-zinc-600 pointer-events-none flex gap-4">
+          <span>drag — rotate</span><span>scroll — zoom</span><span>right drag — pan</span>
         </div>
       )}
 
       {loading && (
-        <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground">
-          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        <div className="flex items-center justify-center h-full gap-3 text-muted-foreground">
+          <div className="w-7 h-7 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           <span className="text-sm">Loading board…</span>
         </div>
       )}
@@ -308,62 +383,43 @@ export function ThreeDViewer({ projectPath, backendUrl, existingImagePath, pcbPa
         <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground px-8 text-center">
           <AlertCircle size={28} className="opacity-40" />
           <p className="text-sm">{error}</p>
-          <Button variant="outline" size="sm" onClick={() => derivedPcbPath && void loadBoardData(derivedPcbPath)}>
-            Retry
-          </Button>
+          <Button variant="outline" size="sm" onClick={() => derivedPcbPath && void loadBoard(derivedPcbPath)}>Retry</Button>
         </div>
       )}
 
-      {/* PNG fallback mode */}
-      {!loading && !error && mode === "png" && pngUrl && (
-        <img src={pngUrl} alt="3D PCB render" className="w-full h-full object-contain" />
+      {!loading && !error && showPng && pngUrl && (
+        <img src={pngUrl} alt="3D render" className="w-full h-full object-contain" />
       )}
 
-      {/* Interactive 3D mode */}
-      {!loading && !error && mode === "3d" && boardData && (
+      {!loading && !error && !showPng && boardData && (
         <Canvas
           shadows
-          camera={{ fov: 45, near: 0.1, far: 2000 }}
-          gl={{ antialias: true, alpha: false }}
-          style={{ background: "#1a1a2e" }}
+          camera={{ fov: 45, near: 0.1, far: 2000, position: [0, -60, 60] }}
+          gl={{ antialias: true }}
+          style={{ background: "#0f0f1a" }}
         >
-          <CameraRig boardData={boardData} />
+          <CameraFit data={boardData} />
 
-          {/* Lighting */}
-          <ambientLight intensity={0.5} />
-          <directionalLight
-            position={[50, 80, 60]}
-            intensity={1.2}
-            castShadow
-            shadow-mapSize={[2048, 2048]}
-          />
-          <directionalLight position={[-30, 40, -20]} intensity={0.4} />
-          <pointLight position={[0, 0, 40]} intensity={0.3} color="#aaccff" />
+          <ambientLight intensity={0.55} />
+          <directionalLight position={[40, 60, 80]} intensity={1.3} castShadow shadow-mapSize={[2048, 2048]} />
+          <directionalLight position={[-30, -20, 40]} intensity={0.35} />
+          <pointLight position={[0, 0, 60]} intensity={0.2} color="#88aaff" />
 
-          {/* PCB */}
-          <PcbBoard data={boardData} />
-          <BoardPads data={boardData} />
+          <PcbScene data={boardData} />
 
-          {/* Floor grid */}
           <Grid
-            position={[0, 0, -BOARD_THICKNESS / 2 - 0.1]}
-            args={[200, 200]}
+            position={[0, 0, -BOARD_T / 2 - 0.5]}
+            args={[300, 300]}
             cellSize={10}
-            cellThickness={0.5}
-            cellColor="#2a2a4a"
+            cellThickness={0.4}
+            cellColor="#1e1e3a"
             sectionSize={50}
-            sectionColor="#3a3a5a"
-            fadeDistance={300}
+            sectionColor="#2a2a4a"
+            fadeDistance={400}
             infiniteGrid
           />
 
-          <OrbitControls
-            makeDefault
-            enableDamping
-            dampingFactor={0.08}
-            minDistance={5}
-            maxDistance={500}
-          />
+          <OrbitControls makeDefault enableDamping dampingFactor={0.07} minDistance={5} maxDistance={600} />
         </Canvas>
       )}
     </div>

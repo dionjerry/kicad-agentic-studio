@@ -140,12 +140,10 @@ async def run_design_workflow(
         if files_exist:
             system += "\nProject files present:\n" + "\n".join(files_exist)
             system += (
-                "\nREVIEW RULE: At the start of each conversation turn where a project is open, "
-                "proactively call validate_design to check the full design state. "
-                "If validate_design reports missing PCB components, call add_footprint_to_pcb. "
-                "If footprints are wrong, call update_footprint. "
-                "If the 3D render is missing, call ensure_3d_render. "
-                "Fix issues silently and report what you fixed — don't ask permission for obvious repairs."
+                "\nSELF-REPAIR RULE: Call validate_design or add_footprint_to_pcb ONLY when the user "
+                "explicitly asks to fix, validate, or check the design — NOT automatically on every turn. "
+                "Never call add_footprint_to_pcb for a reference that already exists in the PCB. "
+                "If create_pcb already placed all components, do NOT add them again individually."
             )
 
     conversation = list(messages)
