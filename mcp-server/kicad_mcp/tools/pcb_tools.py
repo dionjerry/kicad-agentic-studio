@@ -21,14 +21,100 @@ FOOTPRINT_BASE = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprint
 
 # Default footprint mappings for common schematic lib_ids
 _DEFAULT_FOOTPRINTS: dict[str, str] = {
+    # Passive: resistors
     "Device:R": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+    "Device:R_Small": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+    "Device:R_Pack04": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+    "Device:R_Potentiometer": "Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical",
+    "Device:RN": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+    # Passive: capacitors
     "Device:C": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P2.50mm",
-    "Device:LED": "LED_THT:LED_D5.0mm",
-    "Device:D": "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal",
+    "Device:C_Small": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P2.50mm",
+    "Device:C_Polarized": "Capacitor_THT:CP_Radial_D5.0mm_P2.50mm",
+    "Device:C_Polarized_Small": "Capacitor_THT:CP_Radial_D5.0mm_P2.50mm",
+    # Passive: inductors & coils
     "Device:L": "Inductor_THT:L_Axial_L5.3mm_D2.2mm_P10.16mm_Horizontal",
-    "Device:Battery": "Battery:BatteryHolder_Keystone_1042_1x23A",
-    "Device:SW_Push": "Button_Switch_THT:SW_PUSH_6mm",
+    "Device:L_Small": "Inductor_THT:L_Axial_L5.3mm_D2.2mm_P10.16mm_Horizontal",
+    # Passive: crystals & oscillators
     "Device:Crystal": "Crystal:Crystal_HC49-4H_Vertical",
+    "Device:Crystal_GND24": "Crystal:Crystal_HC49-4H_Vertical",
+    # Diodes & LEDs
+    "Device:D": "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal",
+    "Device:D_Zener": "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal",
+    "Device:D_Schottky": "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal",
+    "Device:D_Bridge_+AA-": "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal",
+    "Device:LED": "LED_THT:LED_D3.0mm",
+    "Device:LED_RGB": "LED_THT:LED_D5.0mm",
+    "Device:LED_RGBW": "LED_THT:LED_D5.0mm",
+    # Transistors — BJT
+    "Device:NPN": "Package_TO_SOT_THT:TO-92_Inline",
+    "Device:PNP": "Package_TO_SOT_THT:TO-92_Inline",
+    "Device:Q_NPN_BCE": "Package_TO_SOT_THT:TO-92_Inline",
+    "Device:Q_NPN_CBE": "Package_TO_SOT_THT:TO-92_Inline",
+    "Device:Q_PNP_BCE": "Package_TO_SOT_THT:TO-92_Inline",
+    "Device:Q_PNP_CBE": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_BJT:BC547": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_BJT:BC557": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_BJT:2N2222A": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_BJT:2N3904": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_BJT:2N3906": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_BJT:BC337": "Package_TO_SOT_THT:TO-92_Inline",
+    # Transistors — MOSFET
+    "Device:Q_NMOS_GSD": "Package_TO_SOT_THT:TO-92_Inline",
+    "Device:Q_PMOS_GSD": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_FET:2N7000": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_FET:BS170": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_FET:IRF510": "Package_TO_SOT_THT:TO-220-3_Vertical",
+    # Voltage regulators
+    "Device:Regulator_Linear": "Package_TO_SOT_THT:TO-220-3_Vertical",
+    "Regulator_Linear:LM7805_TO220": "Package_TO_SOT_THT:TO-220-3_Vertical",
+    "Regulator_Linear:LM7812_TO220": "Package_TO_SOT_THT:TO-220-3_Vertical",
+    "Regulator_Linear:LM317_TO-220": "Package_TO_SOT_THT:TO-220-3_Vertical",
+    "Regulator_Linear:L7805": "Package_TO_SOT_THT:TO-220-3_Vertical",
+    "Regulator_Linear:L7812": "Package_TO_SOT_THT:TO-220-3_Vertical",
+    "Regulator_Linear:LD1117": "Package_TO_SOT_THT:TO-92_Inline",
+    "Regulator_Linear:AMS1117-3.3": "Package_TO_SOT_THT:TO-92_Inline",
+    # ICs — generic DIP packages
+    "Device:IC": "Package_DIP:DIP-8_W7.62mm",
+    "Device:MCU": "Package_DIP:DIP-28_W15.24mm",
+    # Op-amps
+    "Amplifier_Operational:LM358": "Package_DIP:DIP-8_W7.62mm",
+    "Amplifier_Operational:LM741": "Package_DIP:DIP-8_W7.62mm",
+    "Amplifier_Operational:TL071": "Package_DIP:DIP-8_W7.62mm",
+    "Amplifier_Operational:TL072": "Package_DIP:DIP-8_W7.62mm",
+    "Amplifier_Operational:NE5532": "Package_DIP:DIP-8_W7.62mm",
+    # Logic ICs
+    "74xx:74LS00": "Package_DIP:DIP-14_W7.62mm",
+    "74xx:74LS04": "Package_DIP:DIP-14_W7.62mm",
+    "74xx:74HC00": "Package_DIP:DIP-14_W7.62mm",
+    "74xx:74HC04": "Package_DIP:DIP-14_W7.62mm",
+    "74xx:74HC595": "Package_DIP:DIP-16_W7.62mm",
+    "74xx:74HC165": "Package_DIP:DIP-16_W7.62mm",
+    # Timers
+    "Device:NE555": "Package_DIP:DIP-8_W7.62mm",
+    "Timer:NE555": "Package_DIP:DIP-8_W7.62mm",
+    "Timer:LM555": "Package_DIP:DIP-8_W7.62mm",
+    # Switches
+    "Device:SW_Push": "Button_Switch_THT:SW_PUSH_6mm",
+    "Device:SW_SPST": "Button_Switch_THT:SW_DIP_SPSTx01_Slide_9.78x4.72mm_W7.62mm_P2.54mm",
+    "Device:SW_SPDT": "Button_Switch_THT:SW_DIP_SPSTx01_Slide_9.78x4.72mm_W7.62mm_P2.54mm",
+    "Switch:SW_SPST": "Button_Switch_THT:SW_DIP_SPSTx01_Slide_9.78x4.72mm_W7.62mm_P2.54mm",
+    "Switch:SW_SPDT": "Button_Switch_THT:SW_DIP_SPSTx01_Slide_9.78x4.72mm_W7.62mm_P2.54mm",
+    "Switch:SW_DPDT": "Button_Switch_THT:SW_DIP_SPSTx02_Slide_9.78x6.64mm_W7.62mm_P2.54mm",
+    "Switch:SW_DPST": "Button_Switch_THT:SW_DIP_SPSTx02_Slide_9.78x6.64mm_W7.62mm_P2.54mm",
+    # Batteries
+    "Device:Battery": "Battery:BatteryHolder_Keystone_1042_1x18650",
+    "Device:Battery_Cell": "Battery:BatteryHolder_Keystone_1057_1x2032",
+    "Device:BatteryHolder": "Battery:BatteryHolder_Keystone_1057_1x2032",
+    # Connectors
+    "Connector:Conn_01x02_Pin": "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
+    "Connector:Conn_01x03_Pin": "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
+    "Connector:Conn_01x04_Pin": "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical",
+    "Connector:Conn_01x06_Pin": "Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical",
+    "Connector:Conn_01x08_Pin": "Connector_PinHeader_2.54mm:PinHeader_1x08_P2.54mm_Vertical",
+    "Connector:Conn_02x03_Odd_Even": "Connector_PinHeader_2.54mm:PinHeader_2x03_P2.54mm_Vertical",
+    "Connector:USB_B_Mini": "Connector_USB:USB_Mini-B_Wuerth_614_105_150_42",
+    "Connector:Barrel_Jack": "Connector_BarrelJack:BarrelJack_Wuerth_694106301002_Horizontal",
 }
 
 _BLANK_PCB = (
@@ -209,6 +295,36 @@ def _get_nets_from_schematic(sch_path: str) -> list[str]:
     return sorted(nets)
 
 
+def _fallback_footprint(lib_id: str) -> str:
+    """Best-effort footprint for unknown lib_ids based on name patterns."""
+    name = lib_id.lower()
+    if "switch" in name or "sw_" in name:
+        return "Button_Switch_THT:SW_DIP_SPSTx01_Slide_9.78x4.72mm_W7.62mm_P2.54mm"
+    if "battery" in name or "cell" in name:
+        return "Battery:BatteryHolder_Keystone_1057_1x2032"
+    if "led" in name:
+        return "LED_THT:LED_D3.0mm"
+    if "diode" in name or ":d_" in name or lib_id.endswith(":D"):
+        return "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal"
+    if "resistor" in name or lib_id.endswith(":R") or ":r_" in name:
+        return "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
+    if "capacitor" in name or lib_id.endswith(":C") or ":c_" in name:
+        return "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P2.50mm"
+    if "transistor" in name or "npn" in name or "pnp" in name or "mosfet" in name or ":q_" in name:
+        return "Package_TO_SOT_THT:TO-92_Inline"
+    if "regulator" in name or "lm78" in name or "lm79" in name or "ldo" in name:
+        return "Package_TO_SOT_THT:TO-220-3_Vertical"
+    if "crystal" in name or "xtal" in name:
+        return "Crystal:Crystal_HC49-4H_Vertical"
+    if "inductor" in name or lib_id.endswith(":L"):
+        return "Inductor_THT:L_Axial_L5.3mm_D2.2mm_P10.16mm_Horizontal"
+    if "connector" in name or "conn_" in name or "header" in name:
+        return "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
+    if "dip" in name or "555" in name or "ic" in name:
+        return "Package_DIP:DIP-8_W7.62mm"
+    return ""
+
+
 # ---------------------------------------------------------------------------
 # Tool implementations
 # ---------------------------------------------------------------------------
@@ -244,8 +360,21 @@ def create_pcb(
 
     # Place components in a grid, left to right
     footprint_lines = ""
-    x, y = 20.0, 20.0
-    x_step = 15.0
+    x_start, y_center = 20.0, 20.0
+    x_step = 25.0  # generous spacing — handles large footprints like coin cell holders
+    skipped: list[str] = []
+
+    # Auto-size board to fit all components with margin
+    placed_count_est = sum(
+        1 for c in components
+        if (c.get("footprint") or _DEFAULT_FOOTPRINTS.get(c.get("lib_id", ""), "") or _fallback_footprint(c.get("lib_id", "")))
+    )
+    min_board_w = x_start + max(placed_count_est, 1) * x_step + x_start
+    min_board_h = 45.0
+    board_width_mm = max(board_width_mm, min_board_w)
+    board_height_mm = max(board_height_mm, min_board_h)
+
+    x, y = x_start, y_center
 
     for comp in components:
         ref = comp.get("reference", "U1")
@@ -253,18 +382,25 @@ def create_pcb(
         value = comp.get("value", "?")
         footprint = comp.get("footprint") or _DEFAULT_FOOTPRINTS.get(lib_id, "")
 
+        # Fallback: try prefix-based matching (e.g. "Switch:SW_..." → SPST footprint)
+        if not footprint:
+            footprint = _fallback_footprint(lib_id)
+
         if not footprint:
             logger.warning(f"No footprint for {lib_id}, skipping {ref}")
+            skipped.append(f"{ref} ({lib_id})")
             continue
 
         parts = footprint.split(":", 1)
         if len(parts) != 2:
+            skipped.append(f"{ref} (bad footprint id: {footprint})")
             continue
         fp_lib, fp_name = parts
 
         fp_def = _extract_footprint_def(fp_lib, fp_name)
         if not fp_def:
             logger.warning(f"Footprint not found: {footprint}")
+            skipped.append(f"{ref} (footprint file missing: {footprint})")
             continue
 
         # Embed the real footprint content, injecting position, reference, value, uuid
@@ -293,14 +429,23 @@ def create_pcb(
     )
 
     _write_pcb(pcb_path, content)
-    logger.info(f"Created PCB: {pcb_path}")
+    placed_count = len(components) - len(skipped)
+    logger.info(f"Created PCB: {pcb_path} ({placed_count} placed, {len(skipped)} skipped)")
 
-    return {
+    result: dict[str, Any] = {
         "success": True,
         "pcb_path": pcb_path,
-        "components_placed": len(components),
+        "components_placed": placed_count,
         "board_size_mm": f"{board_width_mm}x{board_height_mm}",
     }
+    if skipped:
+        result["skipped_components"] = skipped
+        result["warning"] = (
+            f"{len(skipped)} component(s) were skipped because no footprint could be found: "
+            + ", ".join(skipped)
+            + ". Pass 'footprint' explicitly in the components list for these."
+        )
+    return result
 
 
 def render_pcb_3d(
@@ -467,6 +612,446 @@ def run_drc(pcb_path: str) -> dict[str, Any]:
     }
 
 
+def read_pcb(pcb_path: str) -> dict[str, Any]:
+    """Read a .kicad_pcb file and return structured data about placed components.
+
+    Returns component inventory with positions, footprints, and board dimensions.
+    Use this to inspect an existing PCB and cross-check against the schematic.
+
+    Args:
+        pcb_path: Full path to the .kicad_pcb file.
+    """
+    pcb_path = os.path.expanduser(pcb_path)
+    if not os.path.exists(pcb_path):
+        return {"success": False, "error": f"PCB not found: {pcb_path}"}
+
+    content = _read_pcb(pcb_path)
+
+    # Patterns to extract footprint header and properties
+    fp_header_pattern = re.compile(r'\(footprint\s+"([^"]+)"', re.DOTALL)
+    at_pattern = re.compile(r'\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)')
+    ref_pattern = re.compile(r'\(property\s+"Reference"\s+"([^"]+)"')
+    val_pattern = re.compile(r'\(property\s+"Value"\s+"([^"]+)"')
+
+    components = []
+    pos = 0
+    while True:
+        m = fp_header_pattern.search(content, pos)
+        if not m:
+            break
+        fp_id = m.group(1)
+        block_start = m.start()
+
+        # Extract the full footprint block by tracking paren depth
+        depth = 0
+        block_end = block_start
+        for i, ch in enumerate(content[block_start:]):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    block_end = block_start + i + 1
+                    break
+        if block_end <= block_start:
+            pos = m.end()
+            continue
+
+        block = content[block_start:block_end]
+
+        # Find the (at X Y [ANGLE]) — the first one after the footprint header is the placement
+        at_m = at_pattern.search(block)
+        ref_m = ref_pattern.search(block)
+        val_m = val_pattern.search(block)
+
+        x = float(at_m.group(1)) if at_m else 0.0
+        y = float(at_m.group(2)) if at_m else 0.0
+        angle = float(at_m.group(3)) if (at_m and at_m.group(3)) else 0.0
+        ref = ref_m.group(1) if ref_m else "?"
+        value = val_m.group(1) if val_m else "?"
+
+        components.append({
+            "reference": ref,
+            "footprint": fp_id,
+            "value": value,
+            "x": x,
+            "y": y,
+            "angle": angle,
+        })
+        pos = block_end
+
+    # Parse board outline from gr_rect on Edge.Cuts
+    board_width = 0.0
+    board_height = 0.0
+    outline_m = re.search(
+        r'\(gr_rect\s*\(start\s+([-\d.]+)\s+([-\d.]+)\)\s*\(end\s+([-\d.]+)\s+([-\d.]+)\)',
+        content,
+    )
+    if outline_m:
+        x1, y1 = float(outline_m.group(1)), float(outline_m.group(2))
+        x2, y2 = float(outline_m.group(3)), float(outline_m.group(4))
+        board_width = abs(x2 - x1)
+        board_height = abs(y2 - y1)
+
+    return {
+        "success": True,
+        "pcb_path": pcb_path,
+        "board_size_mm": f"{board_width}x{board_height}",
+        "component_count": len(components),
+        "components": components,
+    }
+
+
+def validate_design(project_path: str) -> dict[str, Any]:
+    """Validate a KiCad project — cross-checks schematic vs PCB and runs ERC + DRC.
+
+    Returns a single unified list of all problems with severity levels.
+    Call this after completing any design work to catch issues proactively.
+
+    Args:
+        project_path: Path to the KiCad project directory.
+    """
+    project_path = os.path.expanduser(project_path)
+    project_name = os.path.basename(project_path.rstrip("/"))
+    sch_path = os.path.join(project_path, f"{project_name}.kicad_sch")
+    pcb_path = os.path.join(project_path, f"{project_name}.kicad_pcb")
+
+    problems: list[dict[str, Any]] = []
+    sch_refs: set[str] = set()
+    pcb_refs: set[str] = set()
+    erc_violations = 0
+    drc_violations = 0
+
+    # --- Schematic ---
+    if not os.path.exists(sch_path):
+        problems.append({
+            "severity": "error",
+            "type": "missing_file",
+            "message": f"Schematic not found: {sch_path}",
+        })
+    else:
+        with open(sch_path) as f:
+            sch_content = f.read()
+        # Collect non-power component references
+        for ref in re.findall(r'\(property "Reference" "([^#"][^"]*)"', sch_content):
+            sch_refs.add(ref)
+
+        # Run ERC via kicad-cli
+        cli = _cli_manager.find_kicad_cli() or KICAD_CLI
+        if os.path.exists(cli):
+            erc_report_path = os.path.join(project_path, "erc_report.json")
+            try:
+                subprocess.run(
+                    [cli, "sch", "erc", "--format", "json", "--output", erc_report_path, sch_path],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                if os.path.exists(erc_report_path):
+                    with open(erc_report_path) as f:
+                        erc_data = json.load(f)
+                    for v in erc_data.get("violations", []):
+                        erc_violations += 1
+                        sev = v.get("severity", "warning").lower()
+                        desc = v.get("description", "ERC violation")
+                        problems.append({
+                            "severity": sev,
+                            "type": "erc",
+                            "message": desc,
+                        })
+            except Exception as e:
+                logger.warning(f"ERC failed: {e}")
+
+    # --- PCB ---
+    if not os.path.exists(pcb_path):
+        problems.append({
+            "severity": "error",
+            "type": "missing_file",
+            "message": f"PCB not found: {pcb_path}",
+        })
+    else:
+        pcb_data = read_pcb(pcb_path)
+        if pcb_data.get("success"):
+            for comp in pcb_data.get("components", []):
+                ref = comp.get("reference", "?")
+                if ref and ref != "?":
+                    pcb_refs.add(ref)
+
+        # Run DRC
+        drc_result = run_drc(pcb_path)
+        if drc_result.get("success"):
+            for v in drc_result.get("violations", []):
+                drc_violations += 1
+                sev = v.get("severity", "warning").lower()
+                desc = v.get("description", "DRC violation")
+                problems.append({
+                    "severity": sev,
+                    "type": "drc",
+                    "message": desc,
+                })
+
+    # --- Cross-check ---
+    missing_from_pcb = sorted(sch_refs - pcb_refs)
+    extra_in_pcb = sorted(pcb_refs - sch_refs)
+
+    for ref in missing_from_pcb:
+        problems.append({
+            "severity": "error",
+            "type": "missing_from_pcb",
+            "message": f"{ref} is in schematic but not placed in PCB",
+        })
+
+    for ref in extra_in_pcb:
+        problems.append({
+            "severity": "warning",
+            "type": "extra_in_pcb",
+            "message": f"{ref} is in PCB but not found in schematic",
+        })
+
+    error_count = sum(1 for p in problems if p["severity"] == "error")
+    warning_count = sum(1 for p in problems if p["severity"] == "warning")
+
+    if error_count > 0:
+        status = "errors"
+    elif warning_count > 0:
+        status = "warnings"
+    else:
+        status = "ok"
+
+    return {
+        "success": True,
+        "project_path": project_path,
+        "problems": problems,
+        "summary": {
+            "errors": error_count,
+            "warnings": warning_count,
+            "schematic_components": len(sch_refs),
+            "pcb_components": len(pcb_refs),
+            "missing_from_pcb": missing_from_pcb,
+            "erc_violations": erc_violations,
+            "drc_violations": drc_violations,
+        },
+        "status": status,
+    }
+
+
+def add_footprint_to_pcb(
+    pcb_path: str,
+    reference: str,
+    lib_id: str,
+    value: str,
+    footprint: str = "",
+    x: float = 0.0,
+    y: float = 0.0,
+) -> dict[str, Any]:
+    """Add a missing component footprint to an existing PCB layout.
+
+    Use this when validate_design reports a component is missing from the PCB.
+    Pass the footprint string explicitly, or leave empty to auto-select.
+
+    Args:
+        pcb_path: Full path to the .kicad_pcb file.
+        reference: Reference designator, e.g. "SW1".
+        lib_id: Schematic lib_id, e.g. "Switch:SW_SPST".
+        value: Component value, e.g. "SW_SPST".
+        footprint: Footprint string "lib:name". Auto-selected if empty.
+        x: X position in mm. Auto-placed if 0.
+        y: Y position in mm. Auto-placed if 0.
+    """
+    pcb_path = os.path.expanduser(pcb_path)
+    if not os.path.exists(pcb_path):
+        return {"success": False, "error": f"PCB not found: {pcb_path}"}
+
+    # Guard: refuse to add a duplicate reference
+    existing = read_pcb(pcb_path)
+    if existing.get("success"):
+        existing_refs = {c["reference"] for c in existing.get("components", [])}
+        if reference in existing_refs:
+            return {
+                "success": False,
+                "error": f"{reference} already exists in the PCB. Use update_footprint to change its footprint, or call create_pcb to rebuild the whole layout.",
+            }
+
+    # Resolve footprint
+    if not footprint:
+        footprint = _DEFAULT_FOOTPRINTS.get(lib_id, "") or _fallback_footprint(lib_id)
+    if not footprint:
+        return {
+            "success": False,
+            "error": f"No footprint found for lib_id '{lib_id}'. Pass footprint explicitly.",
+        }
+
+    # Auto-place: find rightmost component and place to its right
+    if x == 0.0 and y == 0.0:
+        pcb_data = read_pcb(pcb_path)
+        if pcb_data.get("success") and pcb_data.get("components"):
+            max_x = max(c["x"] for c in pcb_data["components"])
+            x = max_x + 15.0
+            y = 20.0
+        else:
+            x, y = 20.0, 20.0
+
+    parts = footprint.split(":", 1)
+    if len(parts) != 2:
+        return {"success": False, "error": f"Invalid footprint format (expected 'lib:name'): {footprint}"}
+    fp_lib, fp_name = parts
+
+    fp_def = _extract_footprint_def(fp_lib, fp_name)
+    if not fp_def:
+        return {"success": False, "error": f"Footprint file not found: {footprint}"}
+
+    placed = _place_footprint(fp_def, footprint, reference, value, x, y)
+    content = _read_pcb(pcb_path)
+    content = _insert_before_closing(content, placed)
+    _write_pcb(pcb_path, content)
+
+    logger.info(f"Added footprint {reference} ({footprint}) to {pcb_path}")
+    return {
+        "success": True,
+        "pcb_path": pcb_path,
+        "reference": reference,
+        "footprint": footprint,
+        "x": x,
+        "y": y,
+    }
+
+
+def update_footprint(
+    pcb_path: str,
+    reference: str,
+    new_footprint: str,
+) -> dict[str, Any]:
+    """Replace the footprint of a component already placed in the PCB.
+
+    Use this when a component has the wrong package size, missing 3D model,
+    or incorrect pinout. The component keeps its current position.
+
+    Args:
+        pcb_path: Full path to the .kicad_pcb file.
+        reference: Reference designator of the component to update, e.g. "R1".
+        new_footprint: New footprint string "lib:name".
+    """
+    pcb_path = os.path.expanduser(pcb_path)
+    if not os.path.exists(pcb_path):
+        return {"success": False, "error": f"PCB not found: {pcb_path}"}
+
+    content = _read_pcb(pcb_path)
+
+    # Find all footprint blocks and locate the one with the matching reference
+    fp_header_pattern = re.compile(r'\(footprint\s+"([^"]+)"')
+    ref_search = f'(property "Reference" "{reference}"'
+
+    block_start = -1
+    block_end = -1
+    old_fp = ""
+
+    pos = 0
+    while True:
+        m = fp_header_pattern.search(content, pos)
+        if not m:
+            break
+        candidate_start = m.start()
+        # Extract the full block
+        depth = 0
+        candidate_end = candidate_start
+        for i, ch in enumerate(content[candidate_start:]):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    candidate_end = candidate_start + i + 1
+                    break
+        if candidate_end <= candidate_start:
+            pos = m.end()
+            continue
+
+        block = content[candidate_start:candidate_end]
+        if ref_search in block:
+            block_start = candidate_start
+            block_end = candidate_end
+            old_fp = m.group(1)
+            break
+
+        pos = candidate_end
+
+    if block_start == -1:
+        return {"success": False, "error": f"Component '{reference}' not found in PCB"}
+
+    old_block = content[block_start:block_end]
+
+    # Extract position and value from old block
+    at_m = re.search(r'\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)', old_block)
+    val_m = re.search(r'\(property\s+"Value"\s+"([^"]+)"', old_block)
+
+    x = float(at_m.group(1)) if at_m else 0.0
+    y = float(at_m.group(2)) if at_m else 0.0
+    value = val_m.group(1) if val_m else reference
+
+    # Build new footprint block
+    parts = new_footprint.split(":", 1)
+    if len(parts) != 2:
+        return {"success": False, "error": f"Invalid footprint format (expected 'lib:name'): {new_footprint}"}
+    fp_lib, fp_name = parts
+
+    fp_def = _extract_footprint_def(fp_lib, fp_name)
+    if not fp_def:
+        return {"success": False, "error": f"Footprint file not found: {new_footprint}"}
+
+    new_block = _place_footprint(fp_def, new_footprint, reference, value, x, y)
+
+    # Replace old block with new block
+    content = content[:block_start] + new_block + content[block_end:]
+    _write_pcb(pcb_path, content)
+
+    logger.info(f"Updated footprint for {reference}: {old_fp} -> {new_footprint}")
+    return {
+        "success": True,
+        "pcb_path": pcb_path,
+        "reference": reference,
+        "old_footprint": old_fp,
+        "new_footprint": new_footprint,
+    }
+
+
+def ensure_3d_render(
+    project_path: str,
+    side: str = "top",
+) -> dict[str, Any]:
+    """Ensure a 3D render exists for the project — renders only if missing or stale.
+
+    Checks if the PNG render is newer than the PCB file. If not, re-renders.
+    Use this instead of render_pcb_3d when you want smart caching.
+
+    Args:
+        project_path: Path to the KiCad project directory.
+        side: "top" or "bottom".
+    """
+    project_path = os.path.expanduser(project_path)
+    project_name = os.path.basename(project_path.rstrip("/"))
+    pcb_path = os.path.join(project_path, f"{project_name}.kicad_pcb")
+    render_path = os.path.join(project_path, f"pcb_3d_{side}.png")
+
+    if not os.path.exists(pcb_path):
+        return {"success": False, "error": f"PCB not found: {pcb_path}"}
+
+    # Return cached render if it's newer than the PCB
+    if os.path.exists(render_path) and os.path.getmtime(render_path) >= os.path.getmtime(pcb_path):
+        logger.info(f"3D render is up to date: {render_path}")
+        return {
+            "success": True,
+            "output_path": render_path,
+            "side": side,
+            "cached": True,
+        }
+
+    # Re-render
+    result = render_pcb_3d(pcb_path, output_path=render_path, side=side)
+    result["output_path"] = render_path
+    result["cached"] = False
+    return result
+
+
 # ---------------------------------------------------------------------------
 # MCP registration
 # ---------------------------------------------------------------------------
@@ -475,6 +1060,11 @@ def run_drc(pcb_path: str) -> dict[str, Any]:
 def register_pcb_tools(mcp: FastMCP) -> None:
     """Register PCB layout and 3D tools with the MCP server."""
     mcp.tool()(create_pcb)
+    mcp.tool()(read_pcb)
+    mcp.tool()(validate_design)
+    mcp.tool()(add_footprint_to_pcb)
+    mcp.tool()(update_footprint)
+    mcp.tool()(ensure_3d_render)
     mcp.tool()(render_pcb_3d)
     mcp.tool()(export_pcb_step)
     mcp.tool()(run_drc)

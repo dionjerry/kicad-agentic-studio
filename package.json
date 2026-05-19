@@ -9,15 +9,11 @@
     "agent-backend"
   ],
   "scripts": {
-    "dev": "concurrently -n mcp,backend,ui,electron -c cyan,green,blue,magenta \"npm run dev:mcp\" \"npm run dev:backend\" \"npm run dev:ui\" \"npm run dev:electron\"",
-    "dev:mcp": "cd mcp-server && uv run python main.py",
-    "dev:backend": "cd agent-backend && npm run start:dev",
+    "dev": "concurrently -n backend,ui -c green,blue \"npm run dev:backend\" \"npm run dev:ui\"",
+    "dev:backend": "cd agent-backend && uv run python main.py",
     "dev:ui": "cd studio-ui && npm run dev",
-    "dev:electron": "cd electron && npm run dev",
-    "build": "npm run build:backend && npm run build:ui && npm run build:electron",
-    "build:backend": "cd agent-backend && npm run build",
-    "build:ui": "cd studio-ui && npm run build",
-    "build:electron": "cd electron && npm run build"
+    "build": "npm run build:ui",
+    "build:ui": "cd studio-ui && npm run build"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

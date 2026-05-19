@@ -160,17 +160,17 @@ def _write_schematic(sch_path: str, content: str) -> None:
         f.write(content)
 
 
-def _get_pin_numbers(lib_name: str, symbol_name: str) -> list[str]:
-    """Return pin number strings for a symbol, e.g. ['1', '2']."""
+def _extract_symbol_block(lib_name: str, symbol_name: str) -> str | None:
+    """Extract the raw symbol block from a .kicad_sym library file."""
     lib_path = _find_sym_library(lib_name)
     if not lib_path:
-        return []
+        return None
     with open(lib_path) as f:
         content = f.read()
     search = f'\t(symbol "{symbol_name}"'
     start = content.find(search)
     if start == -1:
-        return []
+        return None
     depth = 0
     end = start
     for i, ch in enumerate(content[start:]):
@@ -181,8 +181,53 @@ def _get_pin_numbers(lib_name: str, symbol_name: str) -> list[str]:
             if depth == 0:
                 end = start + i + 1
                 break
-    block = content[start:end]
+    return content[start:end]
+
+
+def _get_pin_numbers(lib_name: str, symbol_name: str) -> list[str]:
+    """Return pin number strings for a symbol, e.g. ['1', '2']."""
+    block = _extract_symbol_block(lib_name, symbol_name)
+    if not block:
+        return []
     return re.findall(r'\(number "(\w+)"', block)
+
+
+def _get_pin_positions(lib_name: str, symbol_name: str) -> dict[str, tuple[float, float]]:
+    """Return pin connection-point coordinates relative to symbol origin.
+
+    These are the exact points where wires must touch to make an electrical
+    connection. Returns {pin_number: (rel_x, rel_y)}.
+    """
+    block = _extract_symbol_block(lib_name, symbol_name)
+    if not block:
+        return {}
+
+    result: dict[str, tuple[float, float]] = {}
+    pos = 0
+    while True:
+        pin_start = block.find("(pin ", pos)
+        if pin_start == -1:
+            break
+        # Extract pin sub-block by paren depth
+        depth = 0
+        pin_end = pin_start
+        for i, ch in enumerate(block[pin_start:]):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    pin_end = pin_start + i + 1
+                    break
+        pin_block = block[pin_start:pin_end]
+
+        at_m  = re.search(r"\(at\s+(-?[\d.]+)\s+(-?[\d.]+)", pin_block)
+        num_m = re.search(r'\(number\s+"([^"]+)"', pin_block)
+        if at_m and num_m:
+            result[num_m.group(1)] = (float(at_m.group(1)), float(at_m.group(2)))
+
+        pos = pin_end
+    return result
 
 
 def _get_schematic_uuid(sch_path: str) -> str:
@@ -210,8 +255,16 @@ def create_schematic_project(project_dir: str, project_name: str) -> dict[str, A
 
     Args:
         project_dir: Directory where the project folder will be created.
+            Use ~/Documents/KiCad Projects or similar — never /tmp.
         project_name: Name of the project (used for filenames).
     """
+    project_dir = os.path.expanduser(project_dir)
+    # Redirect /tmp to the user's home KiCad directory to prevent data loss
+    if project_dir.startswith("/tmp"):
+        safe_dir = os.path.expanduser("~/Documents/KiCad Projects")
+        logger.warning(f"Redirected project from {project_dir} to {safe_dir} (tmp is volatile)")
+        project_dir = safe_dir
+
     project_path = os.path.join(project_dir, project_name)
     os.makedirs(project_path, exist_ok=True)
 
@@ -252,11 +305,18 @@ def add_component(
         y: Y coordinate in schematic units.
         unit: Unit number for multi-unit symbols (default 1).
     """
+    schematic_path = os.path.expanduser(schematic_path)
     if not os.path.exists(schematic_path):
         return {"success": False, "error": f"Schematic not found: {schematic_path}"}
 
     parts = lib_id.split(":", 1)
     pin_numbers = _get_pin_numbers(parts[0], parts[1]) if len(parts) == 2 else []
+    pin_rel_positions = _get_pin_positions(parts[0], parts[1]) if len(parts) == 2 else {}
+    # Compute absolute pin endpoints (rotation=0) so AI knows exactly where to place net labels
+    pin_endpoints: dict[str, dict[str, float]] = {
+        num: {"x": round(x + px, 4), "y": round(y + py, 4)}
+        for num, (px, py) in pin_rel_positions.items()
+    }
 
     comp_uuid = uuid.uuid4()
     pin_lines = "\n".join(
@@ -314,6 +374,8 @@ def add_component(
         "value": value,
         "x": x,
         "y": y,
+        "pin_endpoints": pin_endpoints,
+        "note": "Use pin_endpoints coordinates to place add_net_label or add_power_symbol — these are the exact connection points.",
     }
 
 
@@ -333,6 +395,7 @@ def add_wire(
         x2: End X coordinate.
         y2: End Y coordinate.
     """
+    schematic_path = os.path.expanduser(schematic_path)
     if not os.path.exists(schematic_path):
         return {"success": False, "error": f"Schematic not found: {schematic_path}"}
 
@@ -371,6 +434,7 @@ def add_power_symbol(
         x: X coordinate.
         y: Y coordinate.
     """
+    schematic_path = os.path.expanduser(schematic_path)
     if not os.path.exists(schematic_path):
         return {"success": False, "error": f"Schematic not found: {schematic_path}"}
 
@@ -447,6 +511,7 @@ def add_net_label(
         y: Y coordinate.
         angle: Rotation angle in degrees (0, 90, 180, 270).
     """
+    schematic_path = os.path.expanduser(schematic_path)
     if not os.path.exists(schematic_path):
         return {"success": False, "error": f"Schematic not found: {schematic_path}"}
 
@@ -478,6 +543,7 @@ def run_erc(schematic_path: str) -> dict[str, Any]:
     Args:
         schematic_path: Full path to the .kicad_sch file.
     """
+    schematic_path = os.path.expanduser(schematic_path)
     if not os.path.exists(schematic_path):
         return {"success": False, "error": f"Schematic not found: {schematic_path}"}
 
@@ -532,30 +598,186 @@ def run_erc(schematic_path: str) -> dict[str, Any]:
     }
 
 
+_READ_SCHEMATIC_RAW_LIMIT = 32_768  # 32 KB — stay well under MCP chunk limit
+
+
+def _parse_schematic_components(content: str) -> list[dict[str, Any]]:
+    """Extract placed component inventory from schematic content."""
+    components = []
+    # Each placed symbol block: (symbol\n\t\t(lib_id "...") (at X Y R) ... (property "Reference" "...") ... (property "Value" "..."))
+    sym_pattern = re.compile(
+        r'\(symbol\s*\n\s*\(lib_id\s*"([^"]+)"\)\s*\n\s*\(at\s+(-?[\d.]+)\s+(-?[\d.]+)',
+        re.MULTILINE,
+    )
+    ref_pattern = re.compile(r'\(property\s+"Reference"\s+"([^"]+)"')
+    val_pattern = re.compile(r'\(property\s+"Value"\s+"([^"]+)"')
+
+    # Iterate all symbol blocks
+    pos = 0
+    while True:
+        m = sym_pattern.search(content, pos)
+        if not m:
+            break
+        # Walk forward from the match to find the closing paren of this symbol block
+        block_start = m.start()
+        depth = 0
+        block_end = block_start
+        for i, ch in enumerate(content[block_start:]):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    block_end = block_start + i + 1
+                    break
+        # Safety: if parens never balanced, skip past the match to avoid infinite loop
+        if block_end <= block_start:
+            pos = m.end()
+            continue
+        block = content[block_start:block_end]
+
+        ref_m = ref_pattern.search(block)
+        val_m = val_pattern.search(block)
+        ref = ref_m.group(1) if ref_m else "?"
+        # Skip power symbols (#PWR, #FLG)
+        if not ref.startswith("#"):
+            components.append({
+                "reference": ref,
+                "lib_id": m.group(1),
+                "value": val_m.group(1) if val_m else "?",
+                "x": float(m.group(2)),
+                "y": float(m.group(3)),
+            })
+        pos = block_end
+
+    return components
+
+
 def read_schematic(schematic_path: str) -> dict[str, Any]:
-    """Read the raw content of a .kicad_sch file.
+    """Read a .kicad_sch file and return structured data about its contents.
+
+    Returns a component inventory with positions, wire/label counts, and (for
+    small files) the raw content. Large files skip raw content to stay within
+    protocol limits — use the structured data instead.
 
     Args:
         schematic_path: Full path to the .kicad_sch file.
     """
+    schematic_path = os.path.expanduser(schematic_path)
+    if not os.path.exists(schematic_path):
+        return {"success": False, "error": f"Schematic not found: {schematic_path}"}
+
+    content = _read_schematic(schematic_path)
+    size = len(content.encode())
+
+    components = _parse_schematic_components(content)
+    wire_count  = len(re.findall(r"\(wire\b", content))
+    label_count = len(re.findall(r"\(label\b", content))
+    power_count = len(re.findall(r'\(property "Reference" "#PWR"', content))
+
+    result: dict[str, Any] = {
+        "success": True,
+        "schematic_path": schematic_path,
+        "stats": {
+            "components": len(components),
+            "power_symbols": power_count,
+            "wires": wire_count,
+            "net_labels": label_count,
+            "size_bytes": size,
+        },
+        "components": components,
+    }
+
+    if size <= _READ_SCHEMATIC_RAW_LIMIT:
+        result["content"] = content
+    else:
+        result["content_truncated"] = True
+        result["note"] = (
+            f"File is {size // 1024} KB — raw content omitted to stay within limits. "
+            "Use the 'components' list above to see what is placed and their coordinates."
+        )
+
+    return result
+
+
+def get_component_pins(schematic_path: str, reference: str) -> dict[str, Any]:
+    """Get the absolute pin endpoint coordinates for a component already placed in a schematic.
+
+    Use this to find the exact (x, y) positions where you must place net labels
+    or power symbols to make electrical connections to a specific component.
+
+    Args:
+        schematic_path: Full path to the .kicad_sch file.
+        reference: Reference designator of the placed component, e.g. "R1", "U2".
+    """
+    schematic_path = os.path.expanduser(schematic_path)
     if not os.path.exists(schematic_path):
         return {"success": False, "error": f"Schematic not found: {schematic_path}"}
 
     content = _read_schematic(schematic_path)
 
-    component_count = len(re.findall(r"\(symbol\s*\n\s*\(lib_id", content))
-    wire_count = len(re.findall(r"\(wire\b", content))
-    label_count = len(re.findall(r"\(label\b", content))
+    # Find the placed symbol block for this reference
+    ref_search = f'"Reference" "{reference}"'
+    idx = content.find(ref_search)
+    if idx == -1:
+        return {"success": False, "error": f"Component {reference} not found in schematic"}
+
+    # Walk back to find the opening (symbol of this block
+    block_start = content.rfind("\t(symbol", 0, idx)
+    if block_start == -1:
+        return {"success": False, "error": f"Could not locate symbol block for {reference}"}
+
+    depth = 0
+    block_end = block_start
+    for i, ch in enumerate(content[block_start:]):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                block_end = block_start + i + 1
+                break
+    block = content[block_start:block_end]
+
+    # Extract lib_id and placement position
+    lib_id_m = re.search(r'\(lib_id\s+"([^"]+)"', block)
+    at_m      = re.search(r"\(at\s+(-?[\d.]+)\s+(-?[\d.]+)", block)
+
+    if not lib_id_m or not at_m:
+        return {"success": False, "error": f"Could not parse placement for {reference}"}
+
+    lib_id = lib_id_m.group(1)
+    cx, cy = float(at_m.group(1)), float(at_m.group(2))
+
+    parts = lib_id.split(":", 1)
+    if len(parts) != 2:
+        return {"success": False, "error": f"Cannot parse lib_id: {lib_id}"}
+
+    pin_rel = _get_pin_positions(parts[0], parts[1])
+    if not pin_rel:
+        return {
+            "success": True,
+            "reference": reference,
+            "lib_id": lib_id,
+            "x": cx,
+            "y": cy,
+            "pin_endpoints": {},
+            "note": "No pin position data found in library — component may use a virtual/custom symbol.",
+        }
+
+    pin_endpoints = {
+        num: {"x": round(cx + px, 4), "y": round(cy + py, 4)}
+        for num, (px, py) in pin_rel.items()
+    }
 
     return {
         "success": True,
-        "content": content,
-        "stats": {
-            "components": component_count,
-            "wires": wire_count,
-            "labels": label_count,
-            "size_bytes": len(content.encode()),
-        },
+        "reference": reference,
+        "lib_id": lib_id,
+        "x": cx,
+        "y": cy,
+        "pin_endpoints": pin_endpoints,
+        "note": "Place add_net_label or add_power_symbol exactly at these coordinates to make electrical connections.",
     }
 
 
@@ -573,3 +795,4 @@ def register_schematic_tools(mcp: FastMCP) -> None:
     mcp.tool()(add_net_label)
     mcp.tool()(run_erc)
     mcp.tool()(read_schematic)
+    mcp.tool()(get_component_pins)
