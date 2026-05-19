@@ -29,13 +29,18 @@ from kicad_mcp.resources.pattern_resources import register_pattern_resources
 from kicad_mcp.resources.projects import register_project_resources
 from kicad_mcp.tools.analysis_tools import register_analysis_tools
 from kicad_mcp.tools.bom_tools import register_bom_tools
+from kicad_mcp.tools.component_search_tools import register_component_search_tools
 from kicad_mcp.tools.drc_tools import register_drc_tools
 from kicad_mcp.tools.export_tools import register_export_tools
 from kicad_mcp.tools.netlist_tools import register_netlist_tools
 from kicad_mcp.tools.pattern_tools import register_pattern_tools
+from kicad_mcp.tools.pcb_tools import register_pcb_tools
 
 # Import tool handlers
 from kicad_mcp.tools.project_tools import register_project_tools
+from kicad_mcp.tools.schematic_tools import register_schematic_tools
+from kicad_mcp.tools.simulation_tools import register_simulation_tools
+from kicad_mcp.tools.virtual_component_tools import register_virtual_component_tools
 
 # Track cleanup handlers
 cleanup_handlers = []
@@ -160,6 +165,11 @@ def create_server() -> FastMCP:
     register_bom_tools(mcp)
     register_netlist_tools(mcp)
     register_pattern_tools(mcp)
+    register_schematic_tools(mcp)
+    register_pcb_tools(mcp)
+    register_simulation_tools(mcp)
+    register_virtual_component_tools(mcp)
+    register_component_search_tools(mcp)
 
     # Register prompts
     logging.info("Registering prompts...")
