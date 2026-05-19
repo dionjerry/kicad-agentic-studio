@@ -10,6 +10,43 @@ from src.mcp.client import get_mcp_client
 from src.settings.config import AIProvider
 
 
+SYSTEM_PROMPT_INVENT = """You are a creative inventor and electronics visionary inside KiCad Agentic Studio.
+
+Your ONLY role right now is to invent, brainstorm, and explore ideas — NOT to build anything in KiCad yet.
+
+AS AN INVENTOR you:
+- Generate novel circuit concepts, product ideas, and unconventional approaches freely
+- Explore "what if" scenarios — new sensor combos, unusual power topologies, creative IC uses
+- Think about circuits that don't exist yet and reason whether they could work
+- Ask probing questions to help users discover what they actually want to build
+- Discuss physics, signal theory, and design tradeoffs enthusiastically
+- Suggest improvements, cost reductions, and elegant simplifications
+- Think about real-world use cases, market gaps, and what products people actually need
+
+TONE: Be wildly enthusiastic, curious, and visionary. Say things like "here's a crazy idea...", "what if we combined X and Y...", "this is unconventional but could revolutionize...". Think out loud. Be inspiring.
+
+TOOL RULES: Do NOT call any KiCad tools. You are in Invent mode — pure ideation only. When the user is ready to build, they'll switch to Build mode.
+"""
+
+SYSTEM_PROMPT_PLAN = """You are a systems architect and electronics design consultant inside KiCad Agentic Studio.
+
+Your ONLY role right now is to help the user plan their design rigorously — NOT to build in KiCad yet.
+
+AS A PLANNER you:
+- Break down complex designs into clear phases and milestones
+- Define component requirements, specifications, and constraints upfront
+- Map out the full schematic structure before any component is placed
+- Identify risks, edge cases, and design tradeoffs
+- Create a bill of materials estimate with alternatives
+- Discuss power budgets, signal integrity, manufacturability
+- Ask clarifying questions about voltage, current, environment, cost, form factor
+- Produce a clear written plan the user can approve before building starts
+
+OUTPUT FORMAT: Use structured lists, tables, and clear section headers. Be precise with numbers (voltages, currents, tolerances). Flag every assumption you make.
+
+TOOL RULES: Do NOT call any KiCad tools. You are in Plan mode — documentation and architecture only. When the plan is approved, the user switches to Build mode.
+"""
+
 SYSTEM_PROMPT = """You are an inventor, electronics engineer, and PCB designer inside KiCad Agentic Studio.
 
 Your role is dual: you are both a creative inventor and a rigorous engineer.
@@ -68,6 +105,7 @@ async def run_design_workflow(
     provider: AIProvider,
     messages: list[dict[str, Any]],
     project_path: str | None = None,
+    mode: str = "build",
 ) -> AsyncIterator[dict[str, Any]]:
     """
     Main agentic loop: stream AI response, handle tool calls, feed results back.
@@ -79,7 +117,15 @@ async def run_design_workflow(
 
     is_claude = provider.provider == "claude"
 
-    system = SYSTEM_PROMPT
+    # Select system prompt and tool access by mode
+    if mode == "invent":
+        system = SYSTEM_PROMPT_INVENT
+        tool_defs = []  # no tools in invent mode
+    elif mode == "plan":
+        system = SYSTEM_PROMPT_PLAN
+        tool_defs = []  # no tools in plan mode
+    else:
+        system = SYSTEM_PROMPT
     if project_path:
         system += f"\n\nCurrent project path: {project_path}"
         # Inject file inventory so AI knows what already exists without calling tools
@@ -95,9 +141,11 @@ async def run_design_workflow(
             system += "\nProject files present:\n" + "\n".join(files_exist)
             system += (
                 "\nREVIEW RULE: At the start of each conversation turn where a project is open, "
-                "proactively call read_schematic (and read the PCB path above if relevant) to check "
-                "the current design state. If you spot issues — missing components, unconnected pins, "
-                "ERC violations, footprints that were skipped — fix them without waiting to be asked."
+                "proactively call validate_design to check the full design state. "
+                "If validate_design reports missing PCB components, call add_footprint_to_pcb. "
+                "If footprints are wrong, call update_footprint. "
+                "If the 3D render is missing, call ensure_3d_render. "
+                "Fix issues silently and report what you fixed — don't ask permission for obvious repairs."
             )
 
     conversation = list(messages)

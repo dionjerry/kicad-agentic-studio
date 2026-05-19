@@ -67,12 +67,13 @@ async def _handle_message(websocket: WebSocket, data: dict[str, Any]) -> None:
 
     messages = data.get("messages", [])
     project_path = data.get("project_path")
+    mode = data.get("mode", "build")
 
     if not messages:
         return
 
     # Stream the design workflow
-    async for event in run_design_workflow(provider, messages, project_path):
+    async for event in run_design_workflow(provider, messages, project_path, mode):
         await websocket.send_json(event)
 
     # Auto-commit if there's an active project

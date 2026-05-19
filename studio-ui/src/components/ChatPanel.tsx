@@ -23,7 +23,8 @@ const SUGGESTED = [
 
 // ── Tool metadata ─────────────────────────────────────────────────────────────
 
-const TOOL_META: Record<string, { label: string; icon: React.ElementType; color: string }> = {
+type IconComp = React.FC<{ size?: number; className?: string }>;
+const TOOL_META: Record<string, { label: string; icon: IconComp; color: string }> = {
   list_known_virtual_parts:         { label: "Checking available components",    icon: Search,    color: "text-blue-400" },
   create_schematic_project:         { label: "Creating KiCad project",           icon: FolderOpen, color: "text-violet-400" },
   add_component:                    { label: "Adding component",                  icon: Cpu,        color: "text-cyan-400" },
@@ -57,10 +58,17 @@ const TOOL_META: Record<string, { label: string; icon: React.ElementType; color:
   find_component_connections:       { label: "Finding component connections",    icon: Search,     color: "text-blue-400" },
   identify_circuit_patterns:        { label: "Identifying circuit patterns",     icon: Zap,        color: "text-yellow-400" },
   analyze_project_circuit_patterns: { label: "Analyzing circuit patterns",      icon: Zap,        color: "text-yellow-400" },
-};
+  // Self-healing tools
+  read_pcb:                          { label: "Reading PCB layout",              icon: Cpu,        color: "text-green-400" },
+  validate_design:                   { label: "Validating full design",          icon: Activity,   color: "text-orange-400" },
+  add_footprint_to_pcb:              { label: "Adding missing component to PCB", icon: Cpu,        color: "text-cyan-400" },
+  update_footprint:                  { label: "Updating component footprint",    icon: Cpu,        color: "text-violet-400" },
+  ensure_3d_render:                  { label: "Ensuring 3D render exists",       icon: Cpu,        color: "text-emerald-400" },
+  get_component_pins:                { label: "Looking up component pins",       icon: Search,     color: "text-blue-400" },
+} as Record<string, { label: string; icon: IconComp; color: string }>;
 
-function toolMeta(name: string) {
-  return TOOL_META[name] ?? { label: name.replace(/_/g, " "), icon: Zap, color: "text-muted-foreground" };
+function toolMeta(name: string): { label: string; icon: IconComp; color: string } {
+  return TOOL_META[name] ?? { label: name.replace(/_/g, " "), icon: Zap as IconComp, color: "text-muted-foreground" };
 }
 
 // ── Markdown renderer ──────────────────────────────────────────────────────────
@@ -508,6 +516,8 @@ function NewProjectCard({
 
 // ── Main panel ─────────────────────────────────────────────────────────────────
 
+type ChatMode = "invent" | "plan" | "build";
+
 interface ChatPanelProps {
   messages: ChatMessage[];
   isStreaming: boolean;
@@ -520,7 +530,15 @@ interface ChatPanelProps {
   onNewThread: () => void;
   onSwitchThread: (id: string) => void;
   onDeleteThread: (id: string) => void;
+  mode: ChatMode;
+  onModeChange: (m: ChatMode) => void;
 }
+
+const MODES: { id: ChatMode; label: string; icon: string; description: string; color: string }[] = [
+  { id: "invent", label: "Invent", icon: "💡", description: "Brainstorm ideas freely — no tools", color: "text-amber-400 border-amber-400/40 bg-amber-400/10" },
+  { id: "plan",   label: "Plan",   icon: "📐", description: "Architect the design — no tools", color: "text-blue-400 border-blue-400/40 bg-blue-400/10" },
+  { id: "build",  label: "Build",  icon: "⚡", description: "Build schematics & PCBs with tools", color: "text-emerald-400 border-emerald-400/40 bg-emerald-400/10" },
+];
 
 function formatTime(ts: number): string {
   const d = new Date(ts);
@@ -534,6 +552,7 @@ function formatTime(ts: number): string {
 export function ChatPanel({
   messages, isStreaming, error, onSend, onStop, onClear,
   threads, activeThreadId, onNewThread, onSwitchThread, onDeleteThread,
+  mode, onModeChange,
 }: ChatPanelProps) {
   const [input, setInput] = useState("");
   const [showThreads, setShowThreads] = useState(false);
@@ -786,14 +805,41 @@ export function ChatPanel({
       )}
 
       <Separator />
+      {/* Mode switcher */}
+      <div className="px-3 pt-2 shrink-0">
+        <div className="flex gap-1 p-0.5 bg-muted/40 rounded-lg">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              onClick={() => onModeChange(m.id)}
+              title={m.description}
+              className={`flex-1 flex items-center justify-center gap-1 px-1.5 py-1 rounded-md text-[11px] font-medium transition-all ${
+                mode === m.id
+                  ? `${m.color} border shadow-sm`
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <span>{m.icon}</span>
+              <span>{m.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Input */}
-      <div className="p-3 space-y-2 shrink-0">
+      <div className="p-3 pt-2 space-y-2 shrink-0">
         <Textarea
           ref={textareaRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKey}
-          placeholder="Describe your circuit…"
+          placeholder={
+            mode === "invent"
+              ? "What do you want to invent…"
+              : mode === "plan"
+              ? "Describe what you want to plan…"
+              : "Describe your circuit…"
+          }
           rows={2}
           className="resize-none text-sm min-h-15 max-h-30 bg-muted/50 border-border"
         />

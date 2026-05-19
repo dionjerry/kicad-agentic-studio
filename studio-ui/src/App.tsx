@@ -26,6 +26,7 @@ export default function App() {
   const dragging = useRef(false);
 
   const { threads, activeId, switchThread, createThread, deleteThread, renameThread, touchThread } = useThreads();
+  const [chatMode, setChatMode] = useState<"invent" | "plan" | "build">("build");
 
   const { messages, isStreaming, error, sendMessage, stop, clear } = useChat({
     backendUrl: settings.agentBackendUrl,
@@ -34,6 +35,7 @@ export default function App() {
     apiKey: settings.apiKey,
     model: settings.model,
     threadId: activeId,
+    mode: chatMode,
     onRenameThread: (name) => renameThread(activeId, name),
     onTouchThread: () => touchThread(activeId),
   });
@@ -190,6 +192,8 @@ export default function App() {
               onNewThread={createThread}
               onSwitchThread={switchThread}
               onDeleteThread={deleteThread}
+              mode={chatMode}
+              onModeChange={setChatMode}
             />
           </div>
 
@@ -232,6 +236,7 @@ export default function App() {
               <TabsContent value="3d" className="flex-1 m-0 overflow-hidden">
                 <ThreeDViewer
                   projectPath={latestProjectPath}
+                  pcbPath={latestPcbPath}
                   existingImagePath={latest3DImagePath}
                   backendUrl={settings.agentBackendUrl}
                 />

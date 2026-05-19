@@ -19,7 +19,7 @@ interface SimulationPanelProps {
 
 type AnalysisType = "op" | "dc" | "ac" | "tran";
 
-const ANALYSIS_TYPES: { id: AnalysisType; label: string; icon: React.ElementType; desc: string }[] = [
+const ANALYSIS_TYPES: { id: AnalysisType; label: string; icon: React.FC<{ size?: number; className?: string }>; desc: string }[] = [
   { id: "op",   label: "OP",         icon: Zap,       desc: "Operating point" },
   { id: "dc",   label: "DC",         icon: TrendingUp, desc: "DC sweep" },
   { id: "ac",   label: "AC",         icon: Waves,     desc: "AC analysis" },

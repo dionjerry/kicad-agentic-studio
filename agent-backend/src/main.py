@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -76,6 +77,101 @@ async def call_mcp_tool(body: dict[str, Any]) -> dict[str, Any]:
         raise HTTPException(status_code=503, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@app.get("/api/pcb/board-data")
+async def pcb_board_data(path: str) -> dict[str, Any]:
+    """Parse a .kicad_pcb file and return 3D geometry data for the interactive viewer.
+
+    Returns board outline, component positions, pad locations, and copper layers.
+    """
+    resolved = os.path.realpath(os.path.expanduser(path))
+    if not os.path.exists(resolved):
+        raise HTTPException(status_code=404, detail=f"PCB file not found: {resolved}")
+
+    with open(resolved) as f:
+        content = f.read()
+
+    # Board outline from Edge.Cuts rectangle
+    board_w, board_h = 50.0, 40.0
+    rect_m = re.search(r'\(gr_rect\s*\(start\s+([\d.]+)\s+([\d.]+)\)\s*\(end\s+([\d.]+)\s+([\d.]+)\)', content)
+    if rect_m:
+        board_w = float(rect_m.group(3)) - float(rect_m.group(1))
+        board_h = float(rect_m.group(4)) - float(rect_m.group(2))
+
+    # Parse placed footprints
+    components: list[dict[str, Any]] = []
+    fp_pattern = re.compile(r'\(footprint\s+"([^"]+)"', re.MULTILINE)
+    ref_pattern = re.compile(r'\(property\s+"Reference"\s+"([^"]+)"')
+    val_pattern = re.compile(r'\(property\s+"Value"\s+"([^"]+)"')
+    at_pattern = re.compile(r'^\s*\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)', re.MULTILINE)
+    pad_pattern = re.compile(
+        r'\(pad\s+"?([^"\s)]+)"?\s+(thru_hole|smd|np_thru_hole)\s+(\w+)'
+        r'.*?\(at\s+([-\d.]+)\s+([-\d.]+)\)'
+        r'.*?\(size\s+([\d.]+)\s+([\d.]+)\)',
+        re.DOTALL,
+    )
+
+    pos = 0
+    while True:
+        m = fp_pattern.search(content, pos)
+        if not m:
+            break
+        fp_id = m.group(1)
+        # Walk forward to find the closing paren of this footprint block
+        start = m.start()
+        depth, end = 0, start
+        for i, ch in enumerate(content[start:]):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    end = start + i + 1
+                    break
+        if end <= start:
+            pos = m.end()
+            continue
+        block = content[start:end]
+
+        ref_m = ref_pattern.search(block)
+        val_m = val_pattern.search(block)
+        at_m = at_pattern.search(block)
+        ref = ref_m.group(1) if ref_m else "?"
+        value = val_m.group(1) if val_m else "?"
+        x = float(at_m.group(1)) if at_m else 0.0
+        y = float(at_m.group(2)) if at_m else 0.0
+        angle = float(at_m.group(3)) if (at_m and at_m.group(3)) else 0.0
+
+        # Parse pads within this footprint
+        pads: list[dict[str, Any]] = []
+        for pm in pad_pattern.finditer(block):
+            pads.append({
+                "number": pm.group(1),
+                "type": pm.group(2),
+                "shape": pm.group(3),
+                "x": x + float(pm.group(4)),
+                "y": y + float(pm.group(5)),
+                "w": float(pm.group(6)),
+                "h": float(pm.group(7)),
+            })
+
+        components.append({
+            "reference": ref,
+            "value": value,
+            "footprint": fp_id,
+            "x": x,
+            "y": y,
+            "angle": angle,
+            "pads": pads,
+        })
+        pos = end
+
+    return {
+        "success": True,
+        "board": {"width": board_w, "height": board_h, "thickness": 1.6},
+        "components": components,
+    }
 
 
 @app.get("/api/files/serve")

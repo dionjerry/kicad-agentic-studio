@@ -9,6 +9,7 @@ interface UseChatOptions {
   apiKey?: string;
   model?: string;
   threadId: string;
+  mode?: string;
   onRenameThread?: (name: string) => void;
   onTouchThread?: () => void;
 }
@@ -20,6 +21,7 @@ export function useChat({
   apiKey,
   model,
   threadId,
+  mode,
   onRenameThread,
   onTouchThread,
 }: UseChatOptions) {
@@ -96,6 +98,7 @@ export function useChat({
               provider: provider ?? "claude",
               api_key: apiKey ?? "",
               model: model ?? "claude-sonnet-4-6",
+              mode: mode ?? "build",
             })
           );
         };
