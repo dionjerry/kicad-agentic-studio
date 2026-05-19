@@ -8,8 +8,11 @@ interface SchematicViewerProps {
 declare global {
   namespace JSX {
     interface IntrinsicElements {
-      "kicanvas-display": React.DetailedHTMLProps<
-        React.HTMLAttributes<HTMLElement> & { src?: string; controls?: string },
+      "kicanvas-embed": React.DetailedHTMLProps<
+        React.HTMLAttributes<HTMLElement> & {
+          src?: string;
+          controls?: string;
+        },
         HTMLElement
       >;
     }
@@ -19,17 +22,31 @@ declare global {
 export function SchematicViewer({ schematicPath }: SchematicViewerProps) {
   const [key, setKey] = useState(0);
   const [kicanvasReady, setKicanvasReady] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
 
   useEffect(() => {
-    // Check if kicanvas custom element is registered
-    const check = () => {
-      if (customElements.get("kicanvas-display")) {
+    let cancelled = false;
+
+    function check() {
+      if (cancelled) return;
+      if (customElements.get("kicanvas-embed")) {
         setKicanvasReady(true);
       } else {
-        setTimeout(check, 500);
+        setTimeout(check, 400);
       }
-    };
+    }
+
     check();
+
+    // Give up after 12 seconds — CDN may be unreachable
+    const timeout = setTimeout(() => {
+      if (!cancelled) setTimedOut(true);
+    }, 12000);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
   }, []);
 
   function reload() {
@@ -38,24 +55,39 @@ export function SchematicViewer({ schematicPath }: SchematicViewerProps) {
 
   if (!schematicPath) {
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-2 text-zinc-600">
-        <AlertCircle size={32} />
+      <div className="flex flex-col items-center justify-center h-full gap-2 text-muted-foreground">
+        <AlertCircle size={32} className="opacity-30" />
         <p className="text-sm">No schematic open</p>
-        <p className="text-xs">Start a conversation to generate one</p>
+        <p className="text-xs">Ask the AI to create a circuit to see it here</p>
+      </div>
+    );
+  }
+
+  if (timedOut && !kicanvasReady) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground px-6 text-center">
+        <AlertCircle size={28} className="opacity-40" />
+        <p className="text-sm font-medium">Schematic viewer failed to load</p>
+        <p className="text-xs opacity-70">
+          kicanvas.org may be unreachable. Try refreshing the page.
+        </p>
+        <p className="text-xs font-mono opacity-50 break-all">{schematicPath}</p>
       </div>
     );
   }
 
   if (!kicanvasReady) {
     return (
-      <div className="flex items-center justify-center h-full text-zinc-600 text-sm">
-        Loading kicanvas…
+      <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground">
+        <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        <p className="text-sm">Loading schematic viewer…</p>
       </div>
     );
   }
 
-  // kicanvas needs a URL — serve the file via the agent backend proxy
-  const fileUrl = `/api/files/serve?path=${encodeURIComponent(schematicPath)}`;
+  // Include filename in URL path so kicanvas can detect file type by extension
+  const filename = schematicPath.split("/").pop() ?? "schematic.kicad_sch";
+  const fileUrl = `/api/files/serve/${encodeURIComponent(filename)}?path=${encodeURIComponent(schematicPath)}`;
 
   return (
     <div className="relative h-full bg-[#0d1117]">
@@ -66,9 +98,8 @@ export function SchematicViewer({ schematicPath }: SchematicViewerProps) {
       >
         <RefreshCw size={13} />
       </button>
-      {/* kicanvas-display is a custom element loaded from CDN in index.html */}
-      {/* @ts-expect-error kicanvas custom element not in TS types */}
-      <kicanvas-display
+      {/* @ts-expect-error kicanvas custom element */}
+      <kicanvas-embed
         key={key}
         src={fileUrl}
         controls="full"

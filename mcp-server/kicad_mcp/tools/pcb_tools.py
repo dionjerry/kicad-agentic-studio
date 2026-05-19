@@ -21,14 +21,100 @@ FOOTPRINT_BASE = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprint
 
 # Default footprint mappings for common schematic lib_ids
 _DEFAULT_FOOTPRINTS: dict[str, str] = {
+    # Passive: resistors
     "Device:R": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+    "Device:R_Small": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+    "Device:R_Pack04": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+    "Device:R_Potentiometer": "Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical",
+    "Device:RN": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+    # Passive: capacitors
     "Device:C": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P2.50mm",
-    "Device:LED": "LED_THT:LED_D5.0mm",
-    "Device:D": "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal",
+    "Device:C_Small": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P2.50mm",
+    "Device:C_Polarized": "Capacitor_THT:CP_Radial_D5.0mm_P2.50mm",
+    "Device:C_Polarized_Small": "Capacitor_THT:CP_Radial_D5.0mm_P2.50mm",
+    # Passive: inductors & coils
     "Device:L": "Inductor_THT:L_Axial_L5.3mm_D2.2mm_P10.16mm_Horizontal",
-    "Device:Battery": "Battery:BatteryHolder_Keystone_1042_1x23A",
-    "Device:SW_Push": "Button_Switch_THT:SW_PUSH_6mm",
+    "Device:L_Small": "Inductor_THT:L_Axial_L5.3mm_D2.2mm_P10.16mm_Horizontal",
+    # Passive: crystals & oscillators
     "Device:Crystal": "Crystal:Crystal_HC49-4H_Vertical",
+    "Device:Crystal_GND24": "Crystal:Crystal_HC49-4H_Vertical",
+    # Diodes & LEDs
+    "Device:D": "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal",
+    "Device:D_Zener": "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal",
+    "Device:D_Schottky": "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal",
+    "Device:D_Bridge_+AA-": "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal",
+    "Device:LED": "LED_THT:LED_D3.0mm",
+    "Device:LED_RGB": "LED_THT:LED_D5.0mm",
+    "Device:LED_RGBW": "LED_THT:LED_D5.0mm",
+    # Transistors — BJT
+    "Device:NPN": "Package_TO_SOT_THT:TO-92_Inline",
+    "Device:PNP": "Package_TO_SOT_THT:TO-92_Inline",
+    "Device:Q_NPN_BCE": "Package_TO_SOT_THT:TO-92_Inline",
+    "Device:Q_NPN_CBE": "Package_TO_SOT_THT:TO-92_Inline",
+    "Device:Q_PNP_BCE": "Package_TO_SOT_THT:TO-92_Inline",
+    "Device:Q_PNP_CBE": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_BJT:BC547": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_BJT:BC557": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_BJT:2N2222A": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_BJT:2N3904": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_BJT:2N3906": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_BJT:BC337": "Package_TO_SOT_THT:TO-92_Inline",
+    # Transistors — MOSFET
+    "Device:Q_NMOS_GSD": "Package_TO_SOT_THT:TO-92_Inline",
+    "Device:Q_PMOS_GSD": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_FET:2N7000": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_FET:BS170": "Package_TO_SOT_THT:TO-92_Inline",
+    "Transistor_FET:IRF510": "Package_TO_SOT_THT:TO-220-3_Vertical",
+    # Voltage regulators
+    "Device:Regulator_Linear": "Package_TO_SOT_THT:TO-220-3_Vertical",
+    "Regulator_Linear:LM7805_TO220": "Package_TO_SOT_THT:TO-220-3_Vertical",
+    "Regulator_Linear:LM7812_TO220": "Package_TO_SOT_THT:TO-220-3_Vertical",
+    "Regulator_Linear:LM317_TO-220": "Package_TO_SOT_THT:TO-220-3_Vertical",
+    "Regulator_Linear:L7805": "Package_TO_SOT_THT:TO-220-3_Vertical",
+    "Regulator_Linear:L7812": "Package_TO_SOT_THT:TO-220-3_Vertical",
+    "Regulator_Linear:LD1117": "Package_TO_SOT_THT:TO-92_Inline",
+    "Regulator_Linear:AMS1117-3.3": "Package_TO_SOT_THT:TO-92_Inline",
+    # ICs — generic DIP packages
+    "Device:IC": "Package_DIP:DIP-8_W7.62mm",
+    "Device:MCU": "Package_DIP:DIP-28_W15.24mm",
+    # Op-amps
+    "Amplifier_Operational:LM358": "Package_DIP:DIP-8_W7.62mm",
+    "Amplifier_Operational:LM741": "Package_DIP:DIP-8_W7.62mm",
+    "Amplifier_Operational:TL071": "Package_DIP:DIP-8_W7.62mm",
+    "Amplifier_Operational:TL072": "Package_DIP:DIP-8_W7.62mm",
+    "Amplifier_Operational:NE5532": "Package_DIP:DIP-8_W7.62mm",
+    # Logic ICs
+    "74xx:74LS00": "Package_DIP:DIP-14_W7.62mm",
+    "74xx:74LS04": "Package_DIP:DIP-14_W7.62mm",
+    "74xx:74HC00": "Package_DIP:DIP-14_W7.62mm",
+    "74xx:74HC04": "Package_DIP:DIP-14_W7.62mm",
+    "74xx:74HC595": "Package_DIP:DIP-16_W7.62mm",
+    "74xx:74HC165": "Package_DIP:DIP-16_W7.62mm",
+    # Timers
+    "Device:NE555": "Package_DIP:DIP-8_W7.62mm",
+    "Timer:NE555": "Package_DIP:DIP-8_W7.62mm",
+    "Timer:LM555": "Package_DIP:DIP-8_W7.62mm",
+    # Switches
+    "Device:SW_Push": "Button_Switch_THT:SW_PUSH_6mm",
+    "Device:SW_SPST": "Button_Switch_THT:SW_DIP_SPSTx01_Slide_9.78x4.72mm_W7.62mm_P2.54mm",
+    "Device:SW_SPDT": "Button_Switch_THT:SW_DIP_SPSTx01_Slide_9.78x4.72mm_W7.62mm_P2.54mm",
+    "Switch:SW_SPST": "Button_Switch_THT:SW_DIP_SPSTx01_Slide_9.78x4.72mm_W7.62mm_P2.54mm",
+    "Switch:SW_SPDT": "Button_Switch_THT:SW_DIP_SPSTx01_Slide_9.78x4.72mm_W7.62mm_P2.54mm",
+    "Switch:SW_DPDT": "Button_Switch_THT:SW_DIP_SPSTx02_Slide_9.78x6.64mm_W7.62mm_P2.54mm",
+    "Switch:SW_DPST": "Button_Switch_THT:SW_DIP_SPSTx02_Slide_9.78x6.64mm_W7.62mm_P2.54mm",
+    # Batteries
+    "Device:Battery": "Battery:BatteryHolder_Keystone_1042_1x18650",
+    "Device:Battery_Cell": "Battery:BatteryHolder_Keystone_1057_1x2032",
+    "Device:BatteryHolder": "Battery:BatteryHolder_Keystone_1057_1x2032",
+    # Connectors
+    "Connector:Conn_01x02_Pin": "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
+    "Connector:Conn_01x03_Pin": "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
+    "Connector:Conn_01x04_Pin": "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical",
+    "Connector:Conn_01x06_Pin": "Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical",
+    "Connector:Conn_01x08_Pin": "Connector_PinHeader_2.54mm:PinHeader_1x08_P2.54mm_Vertical",
+    "Connector:Conn_02x03_Odd_Even": "Connector_PinHeader_2.54mm:PinHeader_2x03_P2.54mm_Vertical",
+    "Connector:USB_B_Mini": "Connector_USB:USB_Mini-B_Wuerth_614_105_150_42",
+    "Connector:Barrel_Jack": "Connector_BarrelJack:BarrelJack_Wuerth_694106301002_Horizontal",
 }
 
 _BLANK_PCB = (
@@ -209,6 +295,36 @@ def _get_nets_from_schematic(sch_path: str) -> list[str]:
     return sorted(nets)
 
 
+def _fallback_footprint(lib_id: str) -> str:
+    """Best-effort footprint for unknown lib_ids based on name patterns."""
+    name = lib_id.lower()
+    if "switch" in name or "sw_" in name:
+        return "Button_Switch_THT:SW_DIP_SPSTx01_Slide_9.78x4.72mm_W7.62mm_P2.54mm"
+    if "battery" in name or "cell" in name:
+        return "Battery:BatteryHolder_Keystone_1057_1x2032"
+    if "led" in name:
+        return "LED_THT:LED_D3.0mm"
+    if "diode" in name or ":d_" in name or lib_id.endswith(":D"):
+        return "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal"
+    if "resistor" in name or lib_id.endswith(":R") or ":r_" in name:
+        return "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
+    if "capacitor" in name or lib_id.endswith(":C") or ":c_" in name:
+        return "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P2.50mm"
+    if "transistor" in name or "npn" in name or "pnp" in name or "mosfet" in name or ":q_" in name:
+        return "Package_TO_SOT_THT:TO-92_Inline"
+    if "regulator" in name or "lm78" in name or "lm79" in name or "ldo" in name:
+        return "Package_TO_SOT_THT:TO-220-3_Vertical"
+    if "crystal" in name or "xtal" in name:
+        return "Crystal:Crystal_HC49-4H_Vertical"
+    if "inductor" in name or lib_id.endswith(":L"):
+        return "Inductor_THT:L_Axial_L5.3mm_D2.2mm_P10.16mm_Horizontal"
+    if "connector" in name or "conn_" in name or "header" in name:
+        return "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
+    if "dip" in name or "555" in name or "ic" in name:
+        return "Package_DIP:DIP-8_W7.62mm"
+    return ""
+
+
 # ---------------------------------------------------------------------------
 # Tool implementations
 # ---------------------------------------------------------------------------
@@ -246,6 +362,7 @@ def create_pcb(
     footprint_lines = ""
     x, y = 20.0, 20.0
     x_step = 15.0
+    skipped: list[str] = []
 
     for comp in components:
         ref = comp.get("reference", "U1")
@@ -253,18 +370,25 @@ def create_pcb(
         value = comp.get("value", "?")
         footprint = comp.get("footprint") or _DEFAULT_FOOTPRINTS.get(lib_id, "")
 
+        # Fallback: try prefix-based matching (e.g. "Switch:SW_..." → SPST footprint)
+        if not footprint:
+            footprint = _fallback_footprint(lib_id)
+
         if not footprint:
             logger.warning(f"No footprint for {lib_id}, skipping {ref}")
+            skipped.append(f"{ref} ({lib_id})")
             continue
 
         parts = footprint.split(":", 1)
         if len(parts) != 2:
+            skipped.append(f"{ref} (bad footprint id: {footprint})")
             continue
         fp_lib, fp_name = parts
 
         fp_def = _extract_footprint_def(fp_lib, fp_name)
         if not fp_def:
             logger.warning(f"Footprint not found: {footprint}")
+            skipped.append(f"{ref} (footprint file missing: {footprint})")
             continue
 
         # Embed the real footprint content, injecting position, reference, value, uuid
@@ -293,14 +417,23 @@ def create_pcb(
     )
 
     _write_pcb(pcb_path, content)
-    logger.info(f"Created PCB: {pcb_path}")
+    placed_count = len(components) - len(skipped)
+    logger.info(f"Created PCB: {pcb_path} ({placed_count} placed, {len(skipped)} skipped)")
 
-    return {
+    result: dict[str, Any] = {
         "success": True,
         "pcb_path": pcb_path,
-        "components_placed": len(components),
+        "components_placed": placed_count,
         "board_size_mm": f"{board_width_mm}x{board_height_mm}",
     }
+    if skipped:
+        result["skipped_components"] = skipped
+        result["warning"] = (
+            f"{len(skipped)} component(s) were skipped because no footprint could be found: "
+            + ", ".join(skipped)
+            + ". Pass 'footprint' explicitly in the components list for these."
+        )
+    return result
 
 
 def render_pcb_3d(

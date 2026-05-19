@@ -32,6 +32,7 @@ export interface SimulationResult {
     power_mW?: number;
   };
   warnings: string[];
+  waveform_data?: Record<string, number>[];
 }
 
 export interface BomEntry {

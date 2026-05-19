@@ -14,8 +14,10 @@ class MCPClient:
         self._process: asyncio.subprocess.Process | None = None
         self._request_id = 0
         self._lock = asyncio.Lock()
+        self._cached_tools: list[dict[str, Any]] | None = None
 
     async def start(self) -> None:
+        self._cached_tools = None  # invalidate on restart
         mcp_dir = str(Path(self.server_script).parent)
         venv_python = Path(mcp_dir) / ".venv" / "bin" / "python"
         if venv_python.exists():
@@ -39,7 +41,13 @@ class MCPClient:
             await self._process.wait()
             self._process = None
 
+    def _is_alive(self) -> bool:
+        return self._process is not None and self._process.returncode is None
+
     async def _send(self, method: str, params: dict[str, Any] | None = None) -> Any:
+        if not self._is_alive():
+            raise RuntimeError("MCP server is not running — please restart the backend")
+
         async with self._lock:
             self._request_id += 1
             request = {
@@ -52,10 +60,26 @@ class MCPClient:
             self._process.stdin.write(payload)
             await self._process.stdin.drain()
 
+            timeout = 90.0 if method == "tools/call" else 30.0
+            deadline = asyncio.get_event_loop().time() + timeout
             while True:
-                line = await self._process.stdout.readline()
+                remaining = deadline - asyncio.get_event_loop().time()
+                if remaining <= 0:
+                    raise RuntimeError(
+                        f"MCP tool timed out after {timeout:.0f}s (method={method}). "
+                        "The MCP server may be stuck — restart the backend."
+                    )
+                try:
+                    line = await asyncio.wait_for(
+                        self._process.stdout.readline(), timeout=remaining
+                    )
+                except asyncio.TimeoutError:
+                    raise RuntimeError(
+                        f"MCP tool timed out after {timeout:.0f}s (method={method}). "
+                        "The MCP server may be stuck — restart the backend."
+                    )
                 if not line:
-                    break
+                    raise RuntimeError("MCP server closed its stdout unexpectedly")
                 try:
                     response = json.loads(line.decode().strip())
                     if response.get("id") == self._request_id:
@@ -86,10 +110,28 @@ class MCPClient:
         await self._notify("notifications/initialized")
 
     async def list_tools(self) -> list[dict[str, Any]]:
-        result = await self._send("tools/list")
-        return result.get("tools", []) if result else []
+        if self._cached_tools is not None:
+            return self._cached_tools
+        if not self._is_alive():
+            await self.start()
+        try:
+            result = await self._send("tools/list")
+            tools = result.get("tools", []) if result else []
+        except RuntimeError:
+            import logging
+            logging.getLogger(__name__).warning("list_tools failed, restarting MCP and retrying")
+            await self.start()
+            result = await self._send("tools/list")
+            tools = result.get("tools", []) if result else []
+        self._cached_tools = tools
+        return tools
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+        if not self._is_alive():
+            # Auto-restart dead MCP process
+            import logging
+            logging.getLogger(__name__).warning("MCP process dead — restarting")
+            await self.start()
         result = await self._send("tools/call", {"name": name, "arguments": arguments})
         if result and "content" in result:
             contents = result["content"]

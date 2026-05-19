@@ -21,10 +21,10 @@ async def lifespan(app: FastAPI):
     # Start MCP server subprocess on launch
     try:
         await init_mcp_client(settings.mcp_server_path)
-        print(f"MCP server started: {settings.mcp_server_path}")
+        print(f"MCP server started: {settings.mcp_server_path}", flush=True)
     except Exception as e:
-        print(f"Warning: MCP server failed to start: {e}")
-        print("KiCad tools will be unavailable until MCP server is running.")
+        print(f"Warning: MCP server failed to start: {e}", flush=True)
+        print("KiCad tools will be unavailable until MCP server is running.", flush=True)
     yield
     # Shutdown MCP server on exit
     await shutdown_mcp_client()
@@ -79,11 +79,17 @@ async def call_mcp_tool(body: dict[str, Any]) -> dict[str, Any]:
 
 
 @app.get("/api/files/serve")
-async def serve_file(path: str) -> FileResponse:
-    """Serve a local file — used by kicanvas to load .kicad_sch files."""
-    if not os.path.exists(path):
-        raise HTTPException(status_code=404, detail="File not found")
-    # Basic path traversal protection: path must be absolute
-    if not os.path.isabs(path):
+@app.get("/api/files/serve/{filename}")
+async def serve_file(path: str, filename: str = "") -> FileResponse:
+    """Serve a local file — used by kicanvas to load .kicad_sch / .kicad_pcb files.
+
+    Supports two URL forms:
+      /api/files/serve?path=...
+      /api/files/serve/foo.kicad_sch?path=...   ← kicanvas needs extension in URL
+    """
+    resolved = os.path.realpath(os.path.expanduser(path))
+    if not os.path.exists(resolved):
+        raise HTTPException(status_code=404, detail=f"File not found: {resolved}")
+    if not os.path.isabs(resolved):
         raise HTTPException(status_code=400, detail="Path must be absolute")
-    return FileResponse(path)
+    return FileResponse(resolved)

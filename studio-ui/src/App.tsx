@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ChatPanel } from "./components/ChatPanel";
 import { SchematicViewer } from "./components/SchematicViewer";
+import { PCBViewer } from "./components/PCBViewer";
 import { ThreeDViewer } from "./components/ThreeDViewer";
 import { SimulationPanel } from "./components/SimulationPanel";
 import { SettingsModal } from "./components/SettingsModal";
@@ -59,6 +60,8 @@ export default function App() {
     };
   }, []);
 
+  const [activeTab, setActiveTab] = useState("schematic");
+
   // Extract latest schematic/project paths from AI tool call results
   const latestSchematic = (() => {
     for (let i = messages.length - 1; i >= 0; i--) {
@@ -79,6 +82,52 @@ export default function App() {
     }
     return project?.path ?? null;
   })();
+
+  // Extract latest PCB path from tool results
+  const latestPcbPath = (() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      for (const tc of messages[i].toolCalls ?? []) {
+        const r = tc.result as Record<string, unknown>;
+        if (typeof r.pcb_path === "string") return r.pcb_path;
+      }
+    }
+    return null;
+  })();
+
+  // Extract latest 3D render image path from tool results (tool returns "output_path")
+  const latest3DImagePath = (() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      for (const tc of messages[i].toolCalls ?? []) {
+        if (tc.name === "render_pcb_3d" && tc.status === "done") {
+          const r = tc.result as Record<string, unknown>;
+          if (typeof r.output_path === "string") return r.output_path;
+        }
+      }
+    }
+    return null;
+  })();
+
+  // Auto-switch tab and update project context when AI creates files
+  useEffect(() => {
+    if (latestSchematic) setActiveTab("schematic");
+  }, [latestSchematic]);
+
+  useEffect(() => {
+    if (latestPcbPath) setActiveTab("pcb");
+  }, [latestPcbPath]);
+
+  useEffect(() => {
+    if (latest3DImagePath) setActiveTab("3d");
+  }, [latest3DImagePath]);
+
+  useEffect(() => {
+    if (latestProjectPath && (!project || project.path !== latestProjectPath)) {
+      setProject({
+        name: latestProjectPath.split("/").pop() ?? latestProjectPath,
+        path: latestProjectPath,
+      });
+    }
+  }, [latestProjectPath]);
 
   function openProject() {
     const path = window.prompt("Enter project directory path:");
@@ -153,7 +202,7 @@ export default function App() {
 
           {/* Right panel — tabbed viewers */}
           <div className="flex-1 flex flex-col overflow-hidden">
-            <Tabs defaultValue="schematic" className="flex flex-col h-full">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col h-full">
               <div className="border-b border-border px-3 shrink-0">
                 <TabsList className="h-11 bg-transparent gap-1 p-0">
                   {[
@@ -178,14 +227,12 @@ export default function App() {
                 <SchematicViewer schematicPath={latestSchematic} />
               </TabsContent>
               <TabsContent value="pcb" className="flex-1 m-0 overflow-hidden">
-                <div className="flex flex-col items-center justify-center h-full gap-2 text-muted-foreground">
-                  <Cpu size={32} className="opacity-30" />
-                  <p className="text-sm">PCB viewer coming in Phase 4b</p>
-                </div>
+                <PCBViewer pcbPath={latestPcbPath} />
               </TabsContent>
               <TabsContent value="3d" className="flex-1 m-0 overflow-hidden">
                 <ThreeDViewer
                   projectPath={latestProjectPath}
+                  existingImagePath={latest3DImagePath}
                   backendUrl={settings.agentBackendUrl}
                 />
               </TabsContent>

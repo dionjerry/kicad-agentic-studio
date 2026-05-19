@@ -5,12 +5,22 @@ import { Button } from "@/components/ui/button";
 interface ThreeDViewerProps {
   projectPath: string | null;
   backendUrl: string;
+  existingImagePath?: string | null;
 }
 
-export function ThreeDViewer({ projectPath, backendUrl }: ThreeDViewerProps) {
+export function ThreeDViewer({ projectPath, backendUrl, existingImagePath }: ThreeDViewerProps) {
   const [imgUrl, setImgUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Show image the AI already rendered — no need to re-render
+  useEffect(() => {
+    if (existingImagePath) {
+      const filename = existingImagePath.split("/").pop() ?? "render.png";
+      setImgUrl(`/api/files/serve/${encodeURIComponent(filename)}?path=${encodeURIComponent(existingImagePath)}&t=${Date.now()}`);
+      setError(null);
+    }
+  }, [existingImagePath]);
 
   async function render() {
     if (!projectPath) return;
@@ -22,9 +32,10 @@ export function ThreeDViewer({ projectPath, backendUrl }: ThreeDViewerProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tool: "render_pcb_3d", args: { project_path: projectPath } }),
       });
-      const data = (await res.json()) as { success?: boolean; image_path?: string; error?: string };
-      if (data.success && data.image_path) {
-        setImgUrl(`/api/files/serve?path=${encodeURIComponent(data.image_path)}&t=${Date.now()}`);
+      const data = (await res.json()) as { success?: boolean; output_path?: string; error?: string };
+      if (data.success && data.output_path) {
+        const filename = data.output_path.split("/").pop() ?? "render.png";
+        setImgUrl(`/api/files/serve/${encodeURIComponent(filename)}?path=${encodeURIComponent(data.output_path)}&t=${Date.now()}`);
       } else {
         setError(data.error ?? "Render failed");
       }
@@ -35,8 +46,9 @@ export function ThreeDViewer({ projectPath, backendUrl }: ThreeDViewerProps) {
     }
   }
 
+  // Only auto-render via button click now — AI's render_pcb_3d tool handles the initial render
   useEffect(() => {
-    if (projectPath) void render();
+    if (projectPath && !existingImagePath) void render();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectPath]);
 

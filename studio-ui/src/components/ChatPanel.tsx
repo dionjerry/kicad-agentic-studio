@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState, Fragment } from "react";
+import { useCallback, useEffect, useRef, useState, Fragment } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Components } from "react-markdown";
 import {
   Send, Square, Trash2, Bot, Brain, ChevronDown, ChevronLeft,
   CheckCircle2, Loader2, XCircle, Clock, FileCode,
-  FolderOpen, Cpu, Activity, Search, Zap, Plus, MessageSquare,
+  FolderOpen, Cpu, Activity, Search, Zap, Plus, MessageSquare, ArrowDown,
+  ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import type { ChatMessage, ToolCall } from "../types";
@@ -96,37 +96,90 @@ const mdComponents: Components = {
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
+function summariseResult(_name: string, result: Record<string, unknown>): string {
+  if (typeof result.error === "string") return `Error: ${result.error}`;
+  const parts: string[] = [];
+  if (result.project_path)   parts.push(`Project: ${result.project_path}`);
+  if (result.schematic_path) parts.push(`Schematic: ${result.schematic_path}`);
+  if (result.image_path)     parts.push(`Image: ${result.image_path}`);
+  if (result.pcb_path)       parts.push(`PCB: ${result.pcb_path}`);
+  if (typeof result.component_count === "number") parts.push(`Components: ${result.component_count}`);
+  if (typeof result.violation_count === "number")  parts.push(`Violations: ${result.violation_count}`);
+  if (typeof result.error_count === "number")       parts.push(`Errors: ${result.error_count}`);
+  if (typeof result.warning_count === "number")     parts.push(`Warnings: ${result.warning_count}`);
+  if (result.reference)      parts.push(`Ref: ${result.reference}`);
+  if (result.message)        parts.push(String(result.message));
+  if (parts.length === 0 && result.success === true) return "Completed successfully";
+  if (parts.length === 0) return JSON.stringify(result).slice(0, 120);
+  return parts.join(" · ");
+}
+
 function ToolStep({ tc }: { tc: ToolCall }) {
   const meta = toolMeta(tc.name);
   const Icon = meta.icon;
+  const [open, setOpen] = useState(false);
+  const [showRaw, setShowRaw] = useState(false);
+  const canExpand = tc.status === "done" || tc.status === "error";
 
   return (
-    <div className="flex items-start gap-2.5 py-1">
-      {/* Status icon */}
-      <div className="mt-0.5 shrink-0">
-        {tc.status === "executing" && <Loader2 size={12} className="text-primary animate-spin" />}
-        {tc.status === "pending"   && <Clock size={12} className="text-muted-foreground/60" />}
-        {tc.status === "done"      && <CheckCircle2 size={12} className="text-green-500" />}
-        {tc.status === "error"     && <XCircle size={12} className="text-destructive" />}
-      </div>
+    <div>
+      <div
+        className={cn("flex items-start gap-2.5 py-1", canExpand && "cursor-pointer hover:opacity-80 transition-opacity")}
+        onClick={() => canExpand && setOpen((o) => !o)}
+      >
+        {/* Status icon */}
+        <div className="mt-0.5 shrink-0">
+          {tc.status === "executing" && <Loader2 size={12} className="text-primary animate-spin" />}
+          {tc.status === "pending"   && <Clock size={12} className="text-muted-foreground/60" />}
+          {tc.status === "done"      && <CheckCircle2 size={12} className="text-green-500" />}
+          {tc.status === "error"     && <XCircle size={12} className="text-destructive" />}
+        </div>
 
-      {/* Tool icon + label */}
-      <div className="flex items-center gap-1.5 min-w-0">
-        <Icon size={11} className={cn("shrink-0", meta.color)} />
-        <span
-          className={cn(
+        {/* Tool icon + label */}
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          <Icon size={11} className={cn("shrink-0", meta.color)} />
+          <span className={cn(
             "text-xs truncate",
             tc.status === "done"  && "text-muted-foreground",
             tc.status === "error" && "text-destructive",
             (tc.status === "pending" || tc.status === "executing") && "text-foreground font-medium"
+          )}>
+            {meta.label}
+          </span>
+          {tc.status === "executing" && (
+            <span className="text-xs text-muted-foreground animate-pulse">…</span>
           )}
-        >
-          {meta.label}
-        </span>
-        {tc.status === "executing" && (
-          <span className="text-xs text-muted-foreground animate-pulse">…</span>
+        </div>
+
+        {/* Expand chevron */}
+        {canExpand && (
+          <ChevronRight size={11} className={cn("shrink-0 text-muted-foreground/40 transition-transform", open && "rotate-90")} />
         )}
       </div>
+
+      {/* Expanded output */}
+      {open && canExpand && (
+        <div className="ml-5 mb-1.5 bg-black/20 border border-border/30 rounded-lg overflow-hidden">
+          {/* Summary view */}
+          {!showRaw && (
+            <p className="text-[11px] text-muted-foreground px-2.5 py-2 leading-relaxed">
+              {summariseResult(tc.name, tc.result)}
+            </p>
+          )}
+          {/* Raw JSON view */}
+          {showRaw && (
+            <pre className="text-[10px] text-muted-foreground/80 px-2.5 py-2 overflow-x-auto whitespace-pre-wrap max-h-40 font-mono leading-relaxed">
+              {JSON.stringify(tc.result, null, 2)}
+            </pre>
+          )}
+          <button
+            onClick={(e) => { e.stopPropagation(); setShowRaw((r) => !r); }}
+            className="w-full text-[10px] text-muted-foreground/50 hover:text-muted-foreground border-t border-border/20 px-2.5 py-1 text-left transition-colors"
+          >
+            {showRaw ? "Show summary" : "Show raw JSON"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -365,6 +418,94 @@ function DirectoryPickerCard({ onSelect }: { onSelect: (path: string) => void })
   );
 }
 
+// ── New Project Card ───────────────────────────────────────────────────────────
+
+// Matches bare "new project" intent without circuit specifics
+const NEW_PROJECT_PATTERN = /^(?:(?:i want to|let'?s|can you|please)\s+)?(?:create|make|start|build|begin|open|new)\s+(?:a\s+)?(?:new\s+)?(?:kicad\s+)?project\s*$/i;
+
+function NewProjectCard({
+  onSubmit,
+  onCancel,
+}: {
+  onSubmit: (msg: string) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName]   = useState("");
+  const [folder, setFolder] = useState(QUICK_PATHS[0]);
+
+  function submit() {
+    const n = name.trim();
+    const f = folder.trim();
+    if (!n || !f) return;
+    onSubmit(`Create a new KiCad project named "${n}" at ${f}/${n.toLowerCase().replace(/\s+/g, "-")}`);
+  }
+
+  return (
+    <div className="mx-3 mb-3 bg-muted/25 border border-border/60 rounded-xl p-3 space-y-2.5">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+          <FolderOpen size={12} className="text-primary" />
+          New KiCad project
+        </div>
+        <button onClick={onCancel} className="text-[10px] text-muted-foreground/50 hover:text-muted-foreground transition-colors">
+          cancel
+        </button>
+      </div>
+
+      {/* Project name */}
+      <div className="space-y-1">
+        <label className="text-[10px] text-muted-foreground/70 uppercase tracking-wider font-medium">Name</label>
+        <input
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && submit()}
+          placeholder="My Circuit"
+          className="w-full text-xs bg-background border border-border rounded-lg px-2.5 py-1.5 text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-ring"
+        />
+      </div>
+
+      {/* Folder */}
+      <div className="space-y-1">
+        <label className="text-[10px] text-muted-foreground/70 uppercase tracking-wider font-medium">Save in</label>
+        <div className="flex gap-1.5 flex-wrap mb-1.5">
+          {QUICK_PATHS.map((p) => (
+            <button
+              key={p}
+              onClick={() => setFolder(p)}
+              className={cn(
+                "text-[11px] px-2 py-0.5 rounded-full border transition-colors font-mono",
+                folder === p
+                  ? "border-primary/60 bg-primary/10 text-primary"
+                  : "border-border/50 text-muted-foreground hover:border-border hover:text-foreground"
+              )}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+        <input
+          value={folder}
+          onChange={(e) => setFolder(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && submit()}
+          placeholder="~/path/to/projects"
+          className="w-full text-xs bg-background border border-border rounded-lg px-2.5 py-1.5 font-mono text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-ring"
+        />
+      </div>
+
+      <Button
+        size="sm"
+        className="w-full h-7 text-xs gap-1.5"
+        onClick={submit}
+        disabled={!name.trim() || !folder.trim()}
+      >
+        <FolderOpen size={11} />
+        Create project
+      </Button>
+    </div>
+  );
+}
+
 // ── Main panel ─────────────────────────────────────────────────────────────────
 
 interface ChatPanelProps {
@@ -396,12 +537,44 @@ export function ChatPanel({
 }: ChatPanelProps) {
   const [input, setInput] = useState("");
   const [showThreads, setShowThreads] = useState(false);
+  const [showNewProject, setShowNewProject] = useState(false);
+  const [showPill, setShowPill] = useState(false);
+  const scrollRef   = useRef<HTMLDivElement>(null);
   const bottomRef   = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const isAtBottomRef = useRef(true);
 
+  const scrollToBottom = useCallback((smooth = true) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "instant" });
+    setShowPill(false);
+  }, []);
+
+  const handleScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    isAtBottomRef.current = atBottom;
+    if (atBottom) setShowPill(false);
+  }, []);
+
+  // When messages update: scroll if at bottom, show pill if scrolled up
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    if (isAtBottomRef.current) {
+      scrollToBottom(false);
+    } else {
+      setShowPill(true);
+    }
+  }, [messages, scrollToBottom]);
+
+  // Auto-scroll to bottom when streaming finishes
+  useEffect(() => {
+    if (!isStreaming) {
+      scrollToBottom();
+      setShowPill(false);
+    }
+  }, [isStreaming, scrollToBottom]);
 
   // Close thread panel when switching
   useEffect(() => { setShowThreads(false); }, [activeThreadId]);
@@ -409,6 +582,11 @@ export function ChatPanel({
   function handleSend() {
     const text = input.trim();
     if (!text || isStreaming) return;
+    if (NEW_PROJECT_PATTERN.test(text)) {
+      setInput("");
+      setShowNewProject(true);
+      return;
+    }
     setInput("");
     onSend(text);
     setTimeout(() => textareaRef.current?.focus(), 0);
@@ -447,7 +625,7 @@ export function ChatPanel({
           </button>
         </div>
         <Separator />
-        <ScrollArea className="flex-1 min-h-0">
+        <div className="flex-1 min-h-0 overflow-y-auto" style={{ scrollbarWidth: "thin" }}>
           <div className="p-2 space-y-0.5">
             {threads.map((t) => (
               <div
@@ -479,7 +657,7 @@ export function ChatPanel({
               </div>
             ))}
           </div>
-        </ScrollArea>
+        </div>
       </div>
 
       {/* Header */}
@@ -508,57 +686,103 @@ export function ChatPanel({
       <Separator />
 
       {/* Messages */}
-      <ScrollArea className="flex-1 min-h-0">
-        {messages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center min-h-64 gap-4 px-4 py-8 text-center">
-            <div className="w-12 h-12 rounded-2xl bg-primary/15 flex items-center justify-center">
-              <Bot size={22} className="text-primary" />
+      <div className="flex-1 min-h-0 relative">
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className="h-full overflow-y-auto"
+          style={{ scrollbarWidth: "thin" }}
+        >
+          {messages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center min-h-64 gap-4 px-4 py-8 text-center">
+              <div className="w-12 h-12 rounded-2xl bg-primary/15 flex items-center justify-center">
+                <Bot size={22} className="text-primary" />
+              </div>
+              <div>
+                <p className="font-medium text-sm">KiCad Agentic Studio</p>
+                <p className="text-muted-foreground text-xs mt-1">Describe the circuit you want</p>
+              </div>
+              <div className="w-full space-y-2 mt-1">
+                {SUGGESTED.map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => onSend(s)}
+                    className="w-full text-left text-xs text-muted-foreground bg-muted/50 hover:bg-muted rounded-lg px-3 py-2 transition-colors"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div>
-              <p className="font-medium text-sm">KiCad Agentic Studio</p>
-              <p className="text-muted-foreground text-xs mt-1">Describe the circuit you want</p>
+          ) : (
+            <div className="py-2">
+              {messages.map((m, idx) => {
+                const isLast = idx === messages.length - 1;
+                const showDirPicker =
+                  !isStreaming &&
+                  isLast &&
+                  m.role === "assistant" &&
+                  needsDirectoryPicker(m.content);
+                return (
+                  <Fragment key={m.id}>
+                    <MessageBubble
+                      message={m}
+                      isStreaming={isStreaming && m.id === lastMsgId}
+                    />
+                    {showDirPicker && <DirectoryPickerCard onSelect={onSend} />}
+                  </Fragment>
+                );
+              })}
+              <div ref={bottomRef} />
             </div>
-            <div className="w-full space-y-2 mt-1">
-              {SUGGESTED.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => onSend(s)}
-                  className="w-full text-left text-xs text-muted-foreground bg-muted/50 hover:bg-muted rounded-lg px-3 py-2 transition-colors"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="py-2">
-            {messages.map((m, idx) => {
-              const isLast = idx === messages.length - 1;
-              const showPicker =
-                !isStreaming &&
-                isLast &&
-                m.role === "assistant" &&
-                needsDirectoryPicker(m.content);
-              return (
-                <Fragment key={m.id}>
-                  <MessageBubble
-                    message={m}
-                    isStreaming={isStreaming && m.id === lastMsgId}
-                  />
-                  {showPicker && <DirectoryPickerCard onSelect={onSend} />}
-                </Fragment>
-              );
-            })}
-            <div ref={bottomRef} />
+          )}
+        </div>
+
+        {/* New messages pill */}
+        {showPill && (
+          <div className="absolute bottom-3 left-0 right-0 flex justify-center pointer-events-none z-10">
+            <button
+              onClick={() => scrollToBottom()}
+              className="pointer-events-auto flex items-center gap-1.5 bg-primary text-primary-foreground text-xs font-medium px-3 py-1.5 rounded-full shadow-lg hover:bg-primary/90 transition-all animate-in fade-in slide-in-from-bottom-2 duration-200"
+            >
+              <ArrowDown size={11} />
+              New messages
+            </button>
           </div>
         )}
-      </ScrollArea>
+      </div>
 
       {/* Error */}
       {error && (
         <div className="mx-3 mb-2 px-3 py-2 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs">
           {error.length > 180 ? error.slice(0, 180) + "…" : error}
         </div>
+      )}
+
+      {/* Continue button — shown when last AI message signals incomplete task */}
+      {!isStreaming && (() => {
+        const last = messages[messages.length - 1];
+        if (last?.role === "assistant" && last.content.includes("Type **continue**")) {
+          return (
+            <div className="px-3 pb-2">
+              <button
+                onClick={() => onSend("continue")}
+                className="w-full text-xs font-medium text-primary bg-primary/10 hover:bg-primary/20 border border-primary/30 rounded-lg px-3 py-2 transition-colors flex items-center justify-center gap-1.5"
+              >
+                ▶ Continue where you left off
+              </button>
+            </div>
+          );
+        }
+        return null;
+      })()}
+
+      {/* New Project Card */}
+      {showNewProject && (
+        <NewProjectCard
+          onSubmit={(msg) => { setShowNewProject(false); onSend(msg); }}
+          onCancel={() => setShowNewProject(false)}
+        />
       )}
 
       <Separator />
