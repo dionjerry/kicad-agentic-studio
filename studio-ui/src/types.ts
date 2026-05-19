@@ -54,4 +54,5 @@ export interface AppSettings {
   apiKey: string;
   model: string;
   agentBackendUrl: string;
+  githubToken?: string;
 }

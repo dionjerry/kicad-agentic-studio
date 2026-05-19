@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls, Grid } from "@react-three/drei";
-import * as THREE from "three";
 import { RotateCcw, AlertCircle, Box } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -52,6 +51,8 @@ function kicadToThree(kx: number, ky: number, boardW: number, boardH: number) {
 
 function componentKind(fp: string) {
   const f = fp.toLowerCase();
+  if (f.includes("arduino") || f.includes("nano") || f.includes("pro_mini") || f.includes("pro mini")) return "arduino";
+  if (f.includes("esp32") || f.includes("esp-32") || f.includes("esp-12") || f.includes("wroom")) return "esp32";
   if (f.includes("led"))                                    return "led";
   if (f.includes("r_axial") || f.includes("resistor"))     return "resistor";
   if (f.includes("cp_radial") || f.includes("capacitor"))  return "capacitor";
@@ -67,7 +68,7 @@ function componentKind(fp: string) {
 
 // ─── Individual component shapes ─────────────────────────────────────────────
 
-function ComponentBody({ kind, value }: { kind: string; value: string }) {
+function ComponentBody({ kind }: { kind: string }) {
   switch (kind) {
     case "resistor":
       // Horizontal axial resistor — cylinder rotated 90° around Z
@@ -216,6 +217,56 @@ function ComponentBody({ kind, value }: { kind: string; value: string }) {
         </mesh>
       );
 
+    case "arduino":
+      // Arduino Nano: 18×45mm blue PCB with ATmega chip + USB connector
+      return (
+        <group>
+          {/* Board body */}
+          <mesh position={[0, 0, 0.8]} castShadow>
+            <boxGeometry args={[18, 45, 1.6]} />
+            <meshStandardMaterial color="#1a4a8a" roughness={0.5} />
+          </mesh>
+          {/* ATmega chip */}
+          <mesh position={[0, 2, 2.7]} castShadow>
+            <boxGeometry args={[7, 7, 1.5]} />
+            <meshStandardMaterial color="#111111" roughness={0.4} />
+          </mesh>
+          {/* USB connector */}
+          <mesh position={[0, -20, 2.2]} castShadow>
+            <boxGeometry args={[8, 5, 3.0]} />
+            <meshStandardMaterial color="#888888" metalness={0.8} roughness={0.2} />
+          </mesh>
+          {/* Pin rows */}
+          {[-7, 7].map((ox) => (
+            <mesh key={ox} position={[ox, 0, 2.7]} castShadow>
+              <boxGeometry args={[2, 40, 2.5]} />
+              <meshStandardMaterial color="#f5f5dc" roughness={0.6} />
+            </mesh>
+          ))}
+        </group>
+      );
+
+    case "esp32":
+      // ESP32-WROOM-32: 18×25mm module with metal shield
+      return (
+        <group>
+          <mesh position={[0, 0, 0.8]} castShadow>
+            <boxGeometry args={[18, 25, 1.6]} />
+            <meshStandardMaterial color="#2a6a2a" roughness={0.5} />
+          </mesh>
+          {/* Metal shield */}
+          <mesh position={[0, 2, 2.5]} castShadow>
+            <boxGeometry args={[16, 18, 2.2]} />
+            <meshStandardMaterial color="#aaaaaa" metalness={0.7} roughness={0.3} />
+          </mesh>
+          {/* Antenna trace area */}
+          <mesh position={[0, -10, 2.2]} castShadow>
+            <boxGeometry args={[6, 4, 0.5]} />
+            <meshStandardMaterial color="#ccaa00" roughness={0.4} />
+          </mesh>
+        </group>
+      );
+
     default:
       return (
         <mesh position={[0, 0, 1.5]} castShadow>
@@ -255,7 +306,7 @@ function PcbScene({ data }: { data: BoardData }) {
             position={[tx, ty, BOARD_T / 2]}
             rotation={[0, 0, (-comp.angle * Math.PI) / 180]}
           >
-            <ComponentBody kind={kind} value={comp.value} />
+            <ComponentBody kind={kind} />
           </group>
         );
       })}
@@ -304,7 +355,8 @@ export function ThreeDViewer({ projectPath, backendUrl, existingImagePath, pcbPa
   const [boardData, setBoardData] = useState<BoardData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showPng, setShowPng] = useState(false);
+  // Default to PNG view when a kicad-cli render is available — it's higher quality
+  const [showPng, setShowPng] = useState(!!existingImagePath);
   const [pngUrl, setPngUrl] = useState<string | null>(null);
 
   const derivedPcbPath = pcbPath ?? (() => {
@@ -336,6 +388,7 @@ export function ThreeDViewer({ projectPath, backendUrl, existingImagePath, pcbPa
     if (existingImagePath) {
       const filename = existingImagePath.split("/").pop() ?? "render.png";
       setPngUrl(`/api/files/serve/${encodeURIComponent(filename)}?path=${encodeURIComponent(existingImagePath)}&t=${Date.now()}`);
+      setShowPng(true);
     }
   }, [existingImagePath]);
 

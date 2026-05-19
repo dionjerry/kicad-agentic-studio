@@ -15,6 +15,7 @@ class SetupRequest(BaseModel):
     model: str
     kicad_path: str | None = None
     projects_dir: str | None = None
+    github_token: str | None = None
 
 
 class SetupResponse(BaseModel):
@@ -26,9 +27,10 @@ class SetupResponse(BaseModel):
 async def get_settings() -> dict:
     config = load_config()
     result = config.model_dump()
-    # Never expose the API key
     if result.get("ai_provider") and result["ai_provider"].get("api_key"):
         result["ai_provider"]["api_key"] = "***"
+    if result.get("github_token"):
+        result["github_token"] = "***"
     return result
 
 
@@ -49,6 +51,8 @@ async def setup(request: SetupRequest) -> SetupResponse:
         config.kicad_path = request.kicad_path
     if request.projects_dir:
         config.projects_dir = request.projects_dir
+    # Store empty string as None so we don't encrypt/store a blank token
+    config.github_token = request.github_token or None
 
     save_config(config)
     return SetupResponse(success=True, message="Settings saved successfully")

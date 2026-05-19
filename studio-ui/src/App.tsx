@@ -100,7 +100,7 @@ export default function App() {
   const latest3DImagePath = (() => {
     for (let i = messages.length - 1; i >= 0; i--) {
       for (const tc of messages[i].toolCalls ?? []) {
-        if (tc.name === "render_pcb_3d" && tc.status === "done") {
+        if ((tc.name === "render_pcb_3d" || tc.name === "ensure_3d_render") && tc.status === "done") {
           const r = tc.result as Record<string, unknown>;
           if (typeof r.output_path === "string") return r.output_path;
         }
@@ -231,7 +231,7 @@ export default function App() {
                 <SchematicViewer schematicPath={latestSchematic} />
               </TabsContent>
               <TabsContent value="pcb" className="flex-1 m-0 overflow-hidden">
-                <PCBViewer pcbPath={latestPcbPath} />
+                <PCBViewer pcbPath={latestPcbPath} backendUrl={settings.agentBackendUrl} />
               </TabsContent>
               <TabsContent value="3d" className="flex-1 m-0 overflow-hidden">
                 <ThreeDViewer

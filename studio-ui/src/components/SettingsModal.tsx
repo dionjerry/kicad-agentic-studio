@@ -42,6 +42,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps) {
   const [form, setForm] = useState(settings);
   const [showKey, setShowKey] = useState(false);
+  const [showGithub, setShowGithub] = useState(false);
 
   function set<K extends keyof AppSettings>(field: K, value: AppSettings[K]) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -114,11 +115,54 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
               className="font-mono text-sm"
             />
           </Field>
+
+          <Field label="GitHub Token (optional)">
+            <div className="relative">
+              <Input
+                type={showGithub ? "text" : "password"}
+                value={form.githubToken ?? ""}
+                onChange={(e) => set("githubToken", e.target.value)}
+                placeholder="ghp_… (raises 3D model search from 60 to 5000 req/hr)"
+                className="pr-9 font-mono text-sm"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground"
+                onClick={() => setShowGithub((s) => !s)}
+              >
+                {showGithub ? <EyeOff size={13} /> : <Eye size={13} />}
+              </Button>
+            </div>
+          </Field>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => { onSave(form); onClose(); }}>Save</Button>
+          <Button
+            onClick={async () => {
+              onSave(form);
+              // Persist to backend config so MCP subprocess picks up the GitHub token
+              try {
+                await fetch(`${form.agentBackendUrl}/settings/setup`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    provider: form.apiProvider,
+                    api_key: form.apiKey,
+                    model: form.model,
+                    github_token: form.githubToken || null,
+                  }),
+                });
+              } catch {
+                // Backend may not be running yet — settings still saved locally
+              }
+              onClose();
+            }}
+          >
+            Save
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

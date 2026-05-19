@@ -236,14 +236,25 @@ def _place_footprint(
     # Replace first line: (footprint "old_name" ... -> (footprint "lib:name"
     lines[0] = f'\t(footprint "{footprint_id}"'
 
-    # Inject (at x y) and (layer "F.Cu") and (uuid ...) after the first line
+    # Remove any existing top-level (layer ...) and (at ...) lines from the raw
+    # .kicad_mod content — the library footprint already contains these but they
+    # must appear in the right position after version/generator lines.
+    # Keeping them causes duplicates that break kicad-cli ("Failed to load board").
+    cleaned = []
+    for line in lines[1:]:
+        stripped = line.strip()
+        if re.match(r'^\(layer\s+"[^"]+"', stripped) or re.match(r'^\(at\s+', stripped):
+            continue
+        cleaned.append(line)
+    lines = [lines[0]] + cleaned
+
+    # Inject (at x y), (layer "F.Cu"), (uuid ...) after version/generator lines
     header_inject = [
         '\t\t(layer "F.Cu")',
         f'\t\t(uuid "{uuid.uuid4()}")',
         f"\t\t(at {x:.3f} {y:.3f})",
     ]
 
-    # Find where to insert — after the first (version ...) and (generator ...) lines
     insert_idx = 1
     for i, line in enumerate(lines[1:], 1):
         stripped = line.strip()

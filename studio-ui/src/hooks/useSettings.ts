@@ -8,6 +8,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   apiKey: "",
   model: "claude-sonnet-4-6",
   agentBackendUrl: "http://localhost:3000",
+  githubToken: "",
 };
 
 function loadSettings(): AppSettings {

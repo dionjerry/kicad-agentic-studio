@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -23,8 +24,18 @@ class MCPClient:
         if venv_python.exists():
             cmd = [str(venv_python), self.server_script]
         else:
-            # Fallback: use uv run from the mcp-server directory
             cmd = ["uv", "run", "--directory", mcp_dir, "python", self.server_script]
+
+        # Inject tokens from app settings into the subprocess environment.
+        # model_tools.py reads GITHUB_TOKEN for authenticated GitHub API requests.
+        env = dict(os.environ)
+        try:
+            from src.settings.config import load_config
+            config = load_config()
+            if config.github_token:
+                env["GITHUB_TOKEN"] = config.github_token
+        except Exception:
+            pass  # settings unavailable — subprocess inherits ambient env as-is
 
         self._process = await asyncio.create_subprocess_exec(
             *cmd,
@@ -32,6 +43,8 @@ class MCPClient:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             cwd=mcp_dir,
+            env=env,
+            limit=8 * 1024 * 1024,  # 8 MB — large schematics exceed the 64 KB default
         )
         await self._initialize()
 

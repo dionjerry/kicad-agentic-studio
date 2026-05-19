@@ -37,6 +37,7 @@ class AppConfig(BaseModel):
     ai_provider: AIProvider | None = None
     kicad_path: str | None = None
     projects_dir: str = str(Path.home() / "KiCadAgenticStudio")
+    github_token: str | None = None
 
 
 def load_config() -> AppConfig:
@@ -44,9 +45,12 @@ def load_config() -> AppConfig:
         return AppConfig()
     try:
         data = json.loads(CONFIG_FILE.read_text())
+        cipher = _cipher()
         if "ai_provider" in data and data["ai_provider"] and "api_key" in data["ai_provider"]:
             encrypted = data["ai_provider"]["api_key"].encode()
-            data["ai_provider"]["api_key"] = _cipher().decrypt(encrypted).decode()
+            data["ai_provider"]["api_key"] = cipher.decrypt(encrypted).decode()
+        if data.get("github_token"):
+            data["github_token"] = cipher.decrypt(data["github_token"].encode()).decode()
         return AppConfig(**data)
     except Exception:
         return AppConfig()
@@ -55,9 +59,12 @@ def load_config() -> AppConfig:
 def save_config(config: AppConfig) -> None:
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     data = config.model_dump()
+    cipher = _cipher()
     if data.get("ai_provider") and data["ai_provider"].get("api_key"):
-        encrypted = _cipher().encrypt(data["ai_provider"]["api_key"].encode())
+        encrypted = cipher.encrypt(data["ai_provider"]["api_key"].encode())
         data["ai_provider"]["api_key"] = encrypted.decode()
+    if data.get("github_token"):
+        data["github_token"] = cipher.encrypt(data["github_token"].encode()).decode()
     CONFIG_FILE.write_text(json.dumps(data, indent=2))
     CONFIG_FILE.chmod(0o600)
 
