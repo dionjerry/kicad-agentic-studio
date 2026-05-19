@@ -228,7 +228,7 @@ def test_read_schematic_counts_elements(tmp_sch):
     add_net_label(tmp_sch, "NET1", 200, 100)
     result = read_schematic(tmp_sch)
     assert result["stats"]["wires"] >= 1
-    assert result["stats"]["labels"] >= 1
+    assert result["stats"]["net_labels"] >= 1
 
 
 def test_read_schematic_missing_file(tmp_path):
