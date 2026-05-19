@@ -73,11 +73,11 @@ class MCPClient:
                     line = await asyncio.wait_for(
                         self._process.stdout.readline(), timeout=remaining
                     )
-                except asyncio.TimeoutError:
+                except asyncio.TimeoutError as err:
                     raise RuntimeError(
                         f"MCP tool timed out after {timeout:.0f}s (method={method}). "
                         "The MCP server may be stuck — restart the backend."
-                    )
+                    ) from err
                 if not line:
                     raise RuntimeError("MCP server closed its stdout unexpectedly")
                 try:
@@ -119,6 +119,7 @@ class MCPClient:
             tools = result.get("tools", []) if result else []
         except RuntimeError:
             import logging
+
             logging.getLogger(__name__).warning("list_tools failed, restarting MCP and retrying")
             await self.start()
             result = await self._send("tools/list")
@@ -130,6 +131,7 @@ class MCPClient:
         if not self._is_alive():
             # Auto-restart dead MCP process
             import logging
+
             logging.getLogger(__name__).warning("MCP process dead — restarting")
             await self.start()
         result = await self._send("tools/call", {"name": name, "arguments": arguments})

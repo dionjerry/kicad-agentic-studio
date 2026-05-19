@@ -149,7 +149,7 @@ async def run_design_workflow(
     conversation = list(messages)
     max_iterations = 30
 
-    for iteration in range(max_iterations):
+    for _iteration in range(max_iterations):
         current_tool_calls: dict[str, dict[str, Any]] = {}
         accumulated_text = ""
 

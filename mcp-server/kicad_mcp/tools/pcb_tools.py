@@ -366,8 +366,13 @@ def create_pcb(
 
     # Auto-size board to fit all components with margin
     placed_count_est = sum(
-        1 for c in components
-        if (c.get("footprint") or _DEFAULT_FOOTPRINTS.get(c.get("lib_id", ""), "") or _fallback_footprint(c.get("lib_id", "")))
+        1
+        for c in components
+        if (
+            c.get("footprint")
+            or _DEFAULT_FOOTPRINTS.get(c.get("lib_id", ""), "")
+            or _fallback_footprint(c.get("lib_id", ""))
+        )
     )
     min_board_w = x_start + max(placed_count_est, 1) * x_step + x_start
     min_board_h = 45.0
@@ -629,7 +634,7 @@ def read_pcb(pcb_path: str) -> dict[str, Any]:
 
     # Patterns to extract footprint header and properties
     fp_header_pattern = re.compile(r'\(footprint\s+"([^"]+)"', re.DOTALL)
-    at_pattern = re.compile(r'\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)')
+    at_pattern = re.compile(r"\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)")
     ref_pattern = re.compile(r'\(property\s+"Reference"\s+"([^"]+)"')
     val_pattern = re.compile(r'\(property\s+"Value"\s+"([^"]+)"')
 
@@ -670,21 +675,23 @@ def read_pcb(pcb_path: str) -> dict[str, Any]:
         ref = ref_m.group(1) if ref_m else "?"
         value = val_m.group(1) if val_m else "?"
 
-        components.append({
-            "reference": ref,
-            "footprint": fp_id,
-            "value": value,
-            "x": x,
-            "y": y,
-            "angle": angle,
-        })
+        components.append(
+            {
+                "reference": ref,
+                "footprint": fp_id,
+                "value": value,
+                "x": x,
+                "y": y,
+                "angle": angle,
+            }
+        )
         pos = block_end
 
     # Parse board outline from gr_rect on Edge.Cuts
     board_width = 0.0
     board_height = 0.0
     outline_m = re.search(
-        r'\(gr_rect\s*\(start\s+([-\d.]+)\s+([-\d.]+)\)\s*\(end\s+([-\d.]+)\s+([-\d.]+)\)',
+        r"\(gr_rect\s*\(start\s+([-\d.]+)\s+([-\d.]+)\)\s*\(end\s+([-\d.]+)\s+([-\d.]+)\)",
         content,
     )
     if outline_m:
@@ -724,11 +731,13 @@ def validate_design(project_path: str) -> dict[str, Any]:
 
     # --- Schematic ---
     if not os.path.exists(sch_path):
-        problems.append({
-            "severity": "error",
-            "type": "missing_file",
-            "message": f"Schematic not found: {sch_path}",
-        })
+        problems.append(
+            {
+                "severity": "error",
+                "type": "missing_file",
+                "message": f"Schematic not found: {sch_path}",
+            }
+        )
     else:
         with open(sch_path) as f:
             sch_content = f.read()
@@ -754,21 +763,25 @@ def validate_design(project_path: str) -> dict[str, Any]:
                         erc_violations += 1
                         sev = v.get("severity", "warning").lower()
                         desc = v.get("description", "ERC violation")
-                        problems.append({
-                            "severity": sev,
-                            "type": "erc",
-                            "message": desc,
-                        })
+                        problems.append(
+                            {
+                                "severity": sev,
+                                "type": "erc",
+                                "message": desc,
+                            }
+                        )
             except Exception as e:
                 logger.warning(f"ERC failed: {e}")
 
     # --- PCB ---
     if not os.path.exists(pcb_path):
-        problems.append({
-            "severity": "error",
-            "type": "missing_file",
-            "message": f"PCB not found: {pcb_path}",
-        })
+        problems.append(
+            {
+                "severity": "error",
+                "type": "missing_file",
+                "message": f"PCB not found: {pcb_path}",
+            }
+        )
     else:
         pcb_data = read_pcb(pcb_path)
         if pcb_data.get("success"):
@@ -784,29 +797,35 @@ def validate_design(project_path: str) -> dict[str, Any]:
                 drc_violations += 1
                 sev = v.get("severity", "warning").lower()
                 desc = v.get("description", "DRC violation")
-                problems.append({
-                    "severity": sev,
-                    "type": "drc",
-                    "message": desc,
-                })
+                problems.append(
+                    {
+                        "severity": sev,
+                        "type": "drc",
+                        "message": desc,
+                    }
+                )
 
     # --- Cross-check ---
     missing_from_pcb = sorted(sch_refs - pcb_refs)
     extra_in_pcb = sorted(pcb_refs - sch_refs)
 
     for ref in missing_from_pcb:
-        problems.append({
-            "severity": "error",
-            "type": "missing_from_pcb",
-            "message": f"{ref} is in schematic but not placed in PCB",
-        })
+        problems.append(
+            {
+                "severity": "error",
+                "type": "missing_from_pcb",
+                "message": f"{ref} is in schematic but not placed in PCB",
+            }
+        )
 
     for ref in extra_in_pcb:
-        problems.append({
-            "severity": "warning",
-            "type": "extra_in_pcb",
-            "message": f"{ref} is in PCB but not found in schematic",
-        })
+        problems.append(
+            {
+                "severity": "warning",
+                "type": "extra_in_pcb",
+                "message": f"{ref} is in PCB but not found in schematic",
+            }
+        )
 
     error_count = sum(1 for p in problems if p["severity"] == "error")
     warning_count = sum(1 for p in problems if p["severity"] == "warning")
@@ -893,7 +912,10 @@ def add_footprint_to_pcb(
 
     parts = footprint.split(":", 1)
     if len(parts) != 2:
-        return {"success": False, "error": f"Invalid footprint format (expected 'lib:name'): {footprint}"}
+        return {
+            "success": False,
+            "error": f"Invalid footprint format (expected 'lib:name'): {footprint}",
+        }
     fp_lib, fp_name = parts
 
     fp_def = _extract_footprint_def(fp_lib, fp_name)
@@ -981,7 +1003,7 @@ def update_footprint(
     old_block = content[block_start:block_end]
 
     # Extract position and value from old block
-    at_m = re.search(r'\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)', old_block)
+    at_m = re.search(r"\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)", old_block)
     val_m = re.search(r'\(property\s+"Value"\s+"([^"]+)"', old_block)
 
     x = float(at_m.group(1)) if at_m else 0.0
@@ -991,7 +1013,10 @@ def update_footprint(
     # Build new footprint block
     parts = new_footprint.split(":", 1)
     if len(parts) != 2:
-        return {"success": False, "error": f"Invalid footprint format (expected 'lib:name'): {new_footprint}"}
+        return {
+            "success": False,
+            "error": f"Invalid footprint format (expected 'lib:name'): {new_footprint}",
+        }
     fp_lib, fp_name = parts
 
     fp_def = _extract_footprint_def(fp_lib, fp_name)

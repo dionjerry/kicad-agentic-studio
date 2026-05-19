@@ -94,7 +94,9 @@ async def pcb_board_data(path: str) -> dict[str, Any]:
 
     # Board outline from Edge.Cuts rectangle
     board_w, board_h = 50.0, 40.0
-    rect_m = re.search(r'\(gr_rect\s*\(start\s+([\d.]+)\s+([\d.]+)\)\s*\(end\s+([\d.]+)\s+([\d.]+)\)', content)
+    rect_m = re.search(
+        r"\(gr_rect\s*\(start\s+([\d.]+)\s+([\d.]+)\)\s*\(end\s+([\d.]+)\s+([\d.]+)\)", content
+    )
     if rect_m:
         board_w = float(rect_m.group(3)) - float(rect_m.group(1))
         board_h = float(rect_m.group(4)) - float(rect_m.group(2))
@@ -104,11 +106,11 @@ async def pcb_board_data(path: str) -> dict[str, Any]:
     fp_pattern = re.compile(r'\(footprint\s+"([^"]+)"', re.MULTILINE)
     ref_pattern = re.compile(r'\(property\s+"Reference"\s+"([^"]+)"')
     val_pattern = re.compile(r'\(property\s+"Value"\s+"([^"]+)"')
-    at_pattern = re.compile(r'^\s*\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)', re.MULTILINE)
+    at_pattern = re.compile(r"^\s*\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)", re.MULTILINE)
     pad_pattern = re.compile(
         r'\(pad\s+"?([^"\s)]+)"?\s+(thru_hole|smd|np_thru_hole)\s+(\w+)'
-        r'.*?\(at\s+([-\d.]+)\s+([-\d.]+)\)'
-        r'.*?\(size\s+([\d.]+)\s+([\d.]+)\)',
+        r".*?\(at\s+([-\d.]+)\s+([-\d.]+)\)"
+        r".*?\(size\s+([\d.]+)\s+([\d.]+)\)",
         re.DOTALL,
     )
 
@@ -146,25 +148,29 @@ async def pcb_board_data(path: str) -> dict[str, Any]:
         # Parse pads within this footprint
         pads: list[dict[str, Any]] = []
         for pm in pad_pattern.finditer(block):
-            pads.append({
-                "number": pm.group(1),
-                "type": pm.group(2),
-                "shape": pm.group(3),
-                "x": x + float(pm.group(4)),
-                "y": y + float(pm.group(5)),
-                "w": float(pm.group(6)),
-                "h": float(pm.group(7)),
-            })
+            pads.append(
+                {
+                    "number": pm.group(1),
+                    "type": pm.group(2),
+                    "shape": pm.group(3),
+                    "x": x + float(pm.group(4)),
+                    "y": y + float(pm.group(5)),
+                    "w": float(pm.group(6)),
+                    "h": float(pm.group(7)),
+                }
+            )
 
-        components.append({
-            "reference": ref,
-            "value": value,
-            "footprint": fp_id,
-            "x": x,
-            "y": y,
-            "angle": angle,
-            "pads": pads,
-        })
+        components.append(
+            {
+                "reference": ref,
+                "value": value,
+                "footprint": fp_id,
+                "x": x,
+                "y": y,
+                "angle": angle,
+                "pads": pads,
+            }
+        )
         pos = end
 
     return {

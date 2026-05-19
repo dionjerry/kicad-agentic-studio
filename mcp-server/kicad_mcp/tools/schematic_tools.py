@@ -221,7 +221,7 @@ def _get_pin_positions(lib_name: str, symbol_name: str) -> dict[str, tuple[float
                     break
         pin_block = block[pin_start:pin_end]
 
-        at_m  = re.search(r"\(at\s+(-?[\d.]+)\s+(-?[\d.]+)", pin_block)
+        at_m = re.search(r"\(at\s+(-?[\d.]+)\s+(-?[\d.]+)", pin_block)
         num_m = re.search(r'\(number\s+"([^"]+)"', pin_block)
         if at_m and num_m:
             result[num_m.group(1)] = (float(at_m.group(1)), float(at_m.group(2)))
@@ -641,13 +641,15 @@ def _parse_schematic_components(content: str) -> list[dict[str, Any]]:
         ref = ref_m.group(1) if ref_m else "?"
         # Skip power symbols (#PWR, #FLG)
         if not ref.startswith("#"):
-            components.append({
-                "reference": ref,
-                "lib_id": m.group(1),
-                "value": val_m.group(1) if val_m else "?",
-                "x": float(m.group(2)),
-                "y": float(m.group(3)),
-            })
+            components.append(
+                {
+                    "reference": ref,
+                    "lib_id": m.group(1),
+                    "value": val_m.group(1) if val_m else "?",
+                    "x": float(m.group(2)),
+                    "y": float(m.group(3)),
+                }
+            )
         pos = block_end
 
     return components
@@ -671,7 +673,7 @@ def read_schematic(schematic_path: str) -> dict[str, Any]:
     size = len(content.encode())
 
     components = _parse_schematic_components(content)
-    wire_count  = len(re.findall(r"\(wire\b", content))
+    wire_count = len(re.findall(r"\(wire\b", content))
     label_count = len(re.findall(r"\(label\b", content))
     power_count = len(re.findall(r'\(property "Reference" "#PWR"', content))
 
@@ -741,7 +743,7 @@ def get_component_pins(schematic_path: str, reference: str) -> dict[str, Any]:
 
     # Extract lib_id and placement position
     lib_id_m = re.search(r'\(lib_id\s+"([^"]+)"', block)
-    at_m      = re.search(r"\(at\s+(-?[\d.]+)\s+(-?[\d.]+)", block)
+    at_m = re.search(r"\(at\s+(-?[\d.]+)\s+(-?[\d.]+)", block)
 
     if not lib_id_m or not at_m:
         return {"success": False, "error": f"Could not parse placement for {reference}"}
@@ -766,8 +768,7 @@ def get_component_pins(schematic_path: str, reference: str) -> dict[str, Any]:
         }
 
     pin_endpoints = {
-        num: {"x": round(cx + px, 4), "y": round(cy + py, 4)}
-        for num, (px, py) in pin_rel.items()
+        num: {"x": round(cx + px, 4), "y": round(cy + py, 4)} for num, (px, py) in pin_rel.items()
     }
 
     return {
