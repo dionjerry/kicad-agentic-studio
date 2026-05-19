@@ -41,6 +41,7 @@ from kicad_mcp.tools.project_tools import register_project_tools
 from kicad_mcp.tools.schematic_tools import register_schematic_tools
 from kicad_mcp.tools.simulation_tools import register_simulation_tools
 from kicad_mcp.tools.virtual_component_tools import register_virtual_component_tools
+from kicad_mcp.tools.model_tools import register_model_tools
 
 # Track cleanup handlers
 cleanup_handlers = []
@@ -170,6 +171,7 @@ def create_server() -> FastMCP:
     register_simulation_tools(mcp)
     register_virtual_component_tools(mcp)
     register_component_search_tools(mcp)
+    register_model_tools(mcp)
 
     # Register prompts
     logging.info("Registering prompts...")

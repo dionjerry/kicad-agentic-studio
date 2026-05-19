@@ -94,6 +94,14 @@ WIRING RULES (critical — this is how KiCad actually works):
 - Use add_power_symbol at the exact pin_endpoint coordinate for VCC/GND pins.
 - Net labels + power symbols placed at exact pin coordinates are the ONLY reliable way to make connections.
 
+3D MODEL RULES:
+- After creating a PCB (create_pcb), proactively fetch 3D models for any non-trivial components (modules, MCUs, Arduino boards, ESP32, sensors, connectors). Skip for passives (resistors, caps, LEDs) — those already have built-in shapes.
+- ALWAYS call search_3d_models first. Read EVERY candidate returned — check name, description, manufacturer, and confidence_hint.
+- Pick the candidate whose name/description most closely matches the component you placed. Prefer EasyEDA/LCSC over SnapEDA over GrabCAD.
+- GrabCAD URLs require login and cannot be downloaded directly — skip them unless no other source found.
+- Call download_3d_model with the URL you chose. If validation fails (the tool will tell you), try the next best candidate.
+- Never call download_3d_model without first calling search_3d_models in the same session.
+
 PROJECT DIRECTORY RULES:
 - NEVER create projects in /tmp — they get deleted on system restart.
 - Default project directory: ~/Documents/KiCad Projects/
