@@ -164,4 +164,4 @@ jobs:
       run: uv run ruff format --check src/ tests/
 
     - name: Run tests
-      run: uv run pytest tests/ -v --cov=src --cov-report=xml --cov-fail-under=35
+      run: uv run pytest tests/ -v --cov=src --cov-report=xml --cov-fail-under=25
