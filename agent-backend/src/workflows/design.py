@@ -19,7 +19,13 @@ You help users design real electronic circuits. When a user describes a circuit,
 5. Explain your decisions clearly
 
 You adapt your explanations to the user's apparent skill level — detailed for beginners, concise for experts.
-Always use the available tools to take action, not just describe what could be done."""
+
+IMPORTANT RULES:
+- Only call tools when the user explicitly asks you to CREATE, DESIGN, MODIFY, or ANALYZE a circuit or PCB file.
+- For greetings, capability questions, general conversation, or explanations — respond in plain text. Do NOT call any tools.
+- Never call a tool you are not sure exists. Only use tools from the list provided.
+- After calling a tool, always wait for the result before calling another tool.
+- Never call the same tool twice in a row with the same arguments."""
 
 
 async def run_design_workflow(
@@ -29,11 +35,13 @@ async def run_design_workflow(
 ) -> AsyncIterator[dict[str, Any]]:
     """
     Main agentic loop: stream AI response, handle tool calls, feed results back.
-    Yields events: {"type": "text"|"tool_call"|"tool_result"|"done", ...}
+    Yields events: {"type": "text"|"thinking"|"tool_call"|"tool_executing"|"tool_result"|"done"}
     """
     mcp = get_mcp_client()
     tools = await mcp.list_tools()
     tool_defs = mcp.get_tool_definitions(tools)
+
+    is_claude = provider.provider == "claude"
 
     system = SYSTEM_PROMPT
     if project_path:
@@ -50,7 +58,6 @@ async def run_design_workflow(
             chunk_type = chunk["type"]
 
             if chunk_type == "thinking":
-                # Forward thinking chunks straight to the client — don't add to conversation
                 yield {"type": "thinking", "content": chunk["content"]}
 
             elif chunk_type == "text":
@@ -62,8 +69,13 @@ async def run_design_workflow(
                 yield {"type": "tool_call", "name": chunk["name"], "id": chunk["id"]}
 
             elif chunk_type == "tool_input":
-                for tc in current_tool_calls.values():
-                    tc["input"] += chunk["content"]
+                # Route input only to the specific tool it belongs to
+                tool_id = chunk.get("id")
+                if tool_id and tool_id in current_tool_calls:
+                    current_tool_calls[tool_id]["input"] += chunk["content"]
+                elif current_tool_calls:
+                    # Fallback: last added tool (shouldn't happen with fixed adapters)
+                    list(current_tool_calls.values())[-1]["input"] += chunk["content"]
 
             elif chunk_type == "done":
                 if not current_tool_calls:
@@ -74,7 +86,7 @@ async def run_design_workflow(
                 tool_results = []
                 for tool_id, tc in current_tool_calls.items():
                     try:
-                        arguments = json.loads(tc["input"]) if tc["input"] else {}
+                        arguments = json.loads(tc["input"]) if tc["input"].strip() else {}
                     except json.JSONDecodeError:
                         arguments = {}
 
@@ -82,7 +94,9 @@ async def run_design_workflow(
 
                     try:
                         result = await mcp.call_tool(tc["name"], arguments)
-                        result_text = str(result) if result else "Tool executed successfully"
+                        result_text = (
+                            str(result) if result is not None else "Tool executed successfully"
+                        )
                     except Exception as e:
                         result_text = f"Tool error: {e}"
 
@@ -96,26 +110,65 @@ async def run_design_workflow(
                         {"tool_id": tool_id, "name": tc["name"], "result": result_text}
                     )
 
-                # Add assistant message + tool results to conversation
-                assistant_content: list[dict[str, Any]] = []
-                if accumulated_text:
-                    assistant_content.append({"type": "text", "text": accumulated_text})
-                for tool_id, tc in current_tool_calls.items():
-                    try:
-                        input_data = json.loads(tc["input"]) if tc["input"] else {}
-                    except json.JSONDecodeError:
-                        input_data = {}
-                    assistant_content.append(
-                        {"type": "tool_use", "id": tool_id, "name": tc["name"], "input": input_data}
+                # Add assistant turn + tool results in provider-correct format
+                if is_claude:
+                    assistant_content: list[dict[str, Any]] = []
+                    if accumulated_text:
+                        assistant_content.append({"type": "text", "text": accumulated_text})
+                    for tool_id, tc in current_tool_calls.items():
+                        try:
+                            input_data = json.loads(tc["input"]) if tc["input"].strip() else {}
+                        except json.JSONDecodeError:
+                            input_data = {}
+                        assistant_content.append(
+                            {
+                                "type": "tool_use",
+                                "id": tool_id,
+                                "name": tc["name"],
+                                "input": input_data,
+                            }
+                        )
+                    conversation.append({"role": "assistant", "content": assistant_content})
+                    conversation.append(
+                        {
+                            "role": "user",
+                            "content": [
+                                {
+                                    "type": "tool_result",
+                                    "tool_use_id": r["tool_id"],
+                                    "content": r["result"],
+                                }
+                                for r in tool_results
+                            ],
+                        }
                     )
-
-                conversation.append({"role": "assistant", "content": assistant_content})
-
-                tool_result_content = [
-                    {"type": "tool_result", "tool_use_id": r["tool_id"], "content": r["result"]}
-                    for r in tool_results
-                ]
-                conversation.append({"role": "user", "content": tool_result_content})
+                else:
+                    # OpenAI / OpenRouter format
+                    conversation.append(
+                        {
+                            "role": "assistant",
+                            "content": accumulated_text or None,
+                            "tool_calls": [
+                                {
+                                    "id": tool_id,
+                                    "type": "function",
+                                    "function": {
+                                        "name": tc["name"],
+                                        "arguments": tc["input"] or "{}",
+                                    },
+                                }
+                                for tool_id, tc in current_tool_calls.items()
+                            ],
+                        }
+                    )
+                    for r in tool_results:
+                        conversation.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": r["tool_id"],
+                                "content": r["result"],
+                            }
+                        )
                 break
 
     yield {"type": "done"}

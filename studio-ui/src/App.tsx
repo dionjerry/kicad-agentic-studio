@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Settings, FolderOpen, CircuitBoard, Cpu, Box, Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ChatPanel } from "./components/ChatPanel";
@@ -11,12 +10,21 @@ import { SimulationPanel } from "./components/SimulationPanel";
 import { SettingsModal } from "./components/SettingsModal";
 import { useChat } from "./hooks/useChat";
 import { useSettings } from "./hooks/useSettings";
+import { useThreads } from "./hooks/useThreads";
 import type { Project } from "./types";
+
+const MIN_SIDEBAR = 220;
+const MAX_SIDEBAR = 560;
+const DEFAULT_SIDEBAR = 288;
 
 export default function App() {
   const { settings, saveSettings } = useSettings();
   const [showSettings, setShowSettings] = useState(false);
   const [project, setProject] = useState<Project | null>(null);
+  const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR);
+  const dragging = useRef(false);
+
+  const { threads, activeId, switchThread, createThread, deleteThread, renameThread, touchThread } = useThreads();
 
   const { messages, isStreaming, error, sendMessage, stop, clear } = useChat({
     backendUrl: settings.agentBackendUrl,
@@ -24,7 +32,32 @@ export default function App() {
     provider: settings.apiProvider,
     apiKey: settings.apiKey,
     model: settings.model,
+    threadId: activeId,
+    onRenameThread: (name) => renameThread(activeId, name),
+    onTouchThread: () => touchThread(activeId),
   });
+
+  // Drag-to-resize sidebar
+  const onDragMouseDown = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    dragging.current = true;
+  }, []);
+
+  useEffect(() => {
+    function onMouseMove(e: MouseEvent) {
+      if (!dragging.current) return;
+      setSidebarWidth(Math.max(MIN_SIDEBAR, Math.min(MAX_SIDEBAR, e.clientX)));
+    }
+    function onMouseUp() {
+      dragging.current = false;
+    }
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+    return () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
+  }, []);
 
   // Extract latest schematic/project paths from AI tool call results
   const latestSchematic = (() => {
@@ -69,11 +102,21 @@ export default function App() {
             )}
           </div>
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="sm" className="gap-1.5 h-8 text-xs" onClick={openProject}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 h-8 text-xs"
+              onClick={openProject}
+            >
               <FolderOpen size={13} />
               Open
             </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShowSettings(true)}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={() => setShowSettings(true)}
+            >
               <Settings size={15} />
             </Button>
           </div>
@@ -82,7 +125,10 @@ export default function App() {
         {/* Main layout */}
         <div className="flex flex-1 overflow-hidden">
           {/* Chat sidebar */}
-          <div className="w-72 shrink-0 border-r border-border flex flex-col overflow-hidden">
+          <div
+            className="shrink-0 border-r border-border flex flex-col overflow-hidden"
+            style={{ width: sidebarWidth }}
+          >
             <ChatPanel
               messages={messages}
               isStreaming={isStreaming}
@@ -90,10 +136,20 @@ export default function App() {
               onSend={sendMessage}
               onStop={stop}
               onClear={clear}
+              threads={threads}
+              activeThreadId={activeId}
+              onNewThread={createThread}
+              onSwitchThread={switchThread}
+              onDeleteThread={deleteThread}
             />
           </div>
 
-          <Separator orientation="vertical" />
+          {/* Drag handle */}
+          <div
+            onMouseDown={onDragMouseDown}
+            className="w-1 shrink-0 cursor-col-resize hover:bg-primary/40 active:bg-primary/60 transition-colors"
+            title="Drag to resize"
+          />
 
           {/* Right panel — tabbed viewers */}
           <div className="flex-1 flex flex-col overflow-hidden">
@@ -128,10 +184,16 @@ export default function App() {
                 </div>
               </TabsContent>
               <TabsContent value="3d" className="flex-1 m-0 overflow-hidden">
-                <ThreeDViewer projectPath={latestProjectPath} backendUrl={settings.agentBackendUrl} />
+                <ThreeDViewer
+                  projectPath={latestProjectPath}
+                  backendUrl={settings.agentBackendUrl}
+                />
               </TabsContent>
               <TabsContent value="simulation" className="flex-1 m-0 overflow-hidden">
-                <SimulationPanel schematicPath={latestSchematic} backendUrl={settings.agentBackendUrl} />
+                <SimulationPanel
+                  schematicPath={latestSchematic}
+                  backendUrl={settings.agentBackendUrl}
+                />
               </TabsContent>
             </Tabs>
           </div>

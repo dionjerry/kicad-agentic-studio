@@ -10,6 +10,7 @@ export interface ChatMessage {
 export interface ToolCall {
   id: string;
   name: string;
+  status: "pending" | "executing" | "done" | "error";
   result: Record<string, unknown>;
 }
 

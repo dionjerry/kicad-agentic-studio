@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatMessage, ToolCall } from "../types";
+import { loadMessages, saveMessages } from "./useThreads";
 
 interface UseChatOptions {
   backendUrl: string;
@@ -7,14 +8,40 @@ interface UseChatOptions {
   provider?: string;
   apiKey?: string;
   model?: string;
+  threadId: string;
+  onRenameThread?: (name: string) => void;
+  onTouchThread?: () => void;
 }
 
-export function useChat({ backendUrl, projectPath, provider, apiKey, model }: UseChatOptions) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+export function useChat({
+  backendUrl,
+  projectPath,
+  provider,
+  apiKey,
+  model,
+  threadId,
+  onRenameThread,
+  onTouchThread,
+}: UseChatOptions) {
+  const [messages, setMessages] = useState<ChatMessage[]>(() => loadMessages(threadId));
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const abortRef = useRef<boolean>(false);
+  const namedRef = useRef<boolean>(false);
+
+  // Reload messages when thread switches
+  useEffect(() => {
+    setMessages(loadMessages(threadId));
+    setIsStreaming(false);
+    setError(null);
+    namedRef.current = false;
+  }, [threadId]);
+
+  // Persist messages to localStorage on every change
+  useEffect(() => {
+    saveMessages(threadId, messages);
+  }, [threadId, messages]);
 
   const sendMessage = useCallback(
     (content: string) => {
@@ -37,12 +64,22 @@ export function useChat({ backendUrl, projectPath, provider, apiKey, model }: Us
         toolCalls: [],
       };
 
-      // Capture current messages before setState (closure captures stale state intentionally)
-      const historyMessages = messages;
+      // Auto-name the thread from the first user message
+      if (!namedRef.current && onRenameThread) {
+        namedRef.current = true;
+        onRenameThread(content.slice(0, 48) + (content.length > 48 ? "…" : ""));
+      }
+
+      // Snapshot history before adding new messages
+      const history = messages
+        .filter((m) => m.content)
+        .slice(-20)
+        .map((m) => ({ role: m.role, content: m.content }));
 
       setMessages((prev) => [...prev, userMsg, assistantMsg]);
       setIsStreaming(true);
       abortRef.current = false;
+      onTouchThread?.();
 
       const wsUrl = backendUrl.replace(/^http/, "ws").replace(/^https/, "wss");
 
@@ -51,12 +88,6 @@ export function useChat({ backendUrl, projectPath, provider, apiKey, model }: Us
         wsRef.current = ws;
 
         ws.onopen = () => {
-          // Send history + new user message to backend
-          const history = historyMessages
-            .filter((m) => m.content)
-            .slice(-20)
-            .map((m) => ({ role: m.role, content: m.content }));
-
           ws.send(
             JSON.stringify({
               type: "message",
@@ -102,12 +133,26 @@ export function useChat({ backendUrl, projectPath, provider, apiKey, model }: Us
               const newTc: ToolCall = {
                 id: data.id ?? crypto.randomUUID(),
                 name: data.name,
+                status: "pending",
                 result: {},
               };
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantId
                     ? { ...m, toolCalls: [...(m.toolCalls ?? []), newTc] }
+                    : m
+                )
+              );
+            } else if (data.type === "tool_executing" && data.id) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? {
+                        ...m,
+                        toolCalls: (m.toolCalls ?? []).map((tc) =>
+                          tc.id === data.id ? { ...tc, status: "executing" as const } : tc
+                        ),
+                      }
                     : m
                 )
               );
@@ -118,13 +163,20 @@ export function useChat({ backendUrl, projectPath, provider, apiKey, model }: Us
               } catch {
                 parsedResult = { text: data.result ?? "" };
               }
+              const isError = (data.result ?? "").startsWith("Tool error:");
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantId
                     ? {
                         ...m,
                         toolCalls: (m.toolCalls ?? []).map((tc) =>
-                          tc.id === data.id ? { ...tc, result: parsedResult } : tc
+                          tc.id === data.id
+                            ? {
+                                ...tc,
+                                status: isError ? ("error" as const) : ("done" as const),
+                                result: parsedResult,
+                              }
+                            : tc
                         ),
                       }
                     : m
@@ -156,7 +208,7 @@ export function useChat({ backendUrl, projectPath, provider, apiKey, model }: Us
         setIsStreaming(false);
       }
     },
-    [backendUrl, isStreaming, messages, projectPath, provider, apiKey, model]
+    [backendUrl, isStreaming, projectPath, provider, apiKey, model, onRenameThread, onTouchThread]
   );
 
   const stop = useCallback(() => {
@@ -168,7 +220,8 @@ export function useChat({ backendUrl, projectPath, provider, apiKey, model }: Us
   const clear = useCallback(() => {
     setMessages([]);
     setError(null);
-  }, []);
+    saveMessages(threadId, []);
+  }, [threadId]);
 
   return { messages, isStreaming, error, sendMessage, stop, clear };
 }

@@ -79,6 +79,37 @@
   --radius-xl: calc(var(--radius) * 1.4);
 }
 
+/* ── Thinking animations ──────────────────────────────────────────────── */
+
+@keyframes ripple {
+  0%   { transform: scale(0.6); opacity: 0.8; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+@keyframes fade-cycle {
+  0%   { opacity: 0; transform: translateY(3px); }
+  15%  { opacity: 1; transform: translateY(0); }
+  80%  { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-3px); }
+}
+
+.ripple-ring {
+  animation: ripple 1.6s ease-out infinite;
+}
+
+.animation-delay-500 {
+  animation-delay: 0.8s;
+}
+
+.animate-fade-cycle {
+  animation: fade-cycle 1.8s ease-in-out infinite;
+}
+
+@keyframes writing-dot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30%            { transform: translateY(-4px); opacity: 1; }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
