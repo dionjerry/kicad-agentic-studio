@@ -260,7 +260,7 @@ def create_schematic_project(project_dir: str, project_name: str) -> dict[str, A
     """
     project_dir = os.path.expanduser(project_dir)
     # Redirect /tmp to the user's home KiCad directory to prevent data loss
-    if project_dir.startswith("/tmp"):
+    if project_dir.startswith("/tmp"):  # nosec B108 — string check only, not creating a tmp file
         safe_dir = os.path.expanduser("~/Documents/KiCad Projects")
         logger.warning(f"Redirected project from {project_dir} to {safe_dir} (tmp is volatile)")
         project_dir = safe_dir
