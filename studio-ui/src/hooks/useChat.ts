@@ -116,6 +116,7 @@ export function useChat({
               id?: string;
               result?: string;
               message?: string;
+              args?: Record<string, unknown>;
             };
 
             if (data.type === "thinking" && data.content) {
@@ -165,6 +166,11 @@ export function useChat({
                 parsedResult = JSON.parse(data.result ?? "{}") as Record<string, unknown>;
               } catch {
                 parsedResult = { text: data.result ?? "" };
+              }
+              // Merge tool input args so schematic_path / pcb_path are visible
+              // even when the tool result doesn't echo them back.
+              if (data.args && typeof data.args === "object") {
+                parsedResult = { ...(data.args as Record<string, unknown>), ...parsedResult };
               }
               const isError = (data.result ?? "").startsWith("Tool error:");
               setMessages((prev) =>

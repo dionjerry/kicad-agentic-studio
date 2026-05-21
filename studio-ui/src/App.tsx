@@ -64,8 +64,16 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState("schematic");
 
-  // Extract latest schematic/project paths from AI tool call results
-  const latestSchematic = (() => {
+  // Persisted paths survive thread switches and page reloads
+  const [persistedSchematic, setPersistedSchematic] = useState<string | null>(
+    () => localStorage.getItem("kicad-studio:schematic-path")
+  );
+  const [persistedPcb, setPersistedPcb] = useState<string | null>(
+    () => localStorage.getItem("kicad-studio:pcb-path")
+  );
+
+  // Extract latest schematic/project paths from current thread's tool call results
+  const threadSchematic = (() => {
     for (let i = messages.length - 1; i >= 0; i--) {
       for (const tc of messages[i].toolCalls ?? []) {
         const r = tc.result as Record<string, unknown>;
@@ -86,7 +94,7 @@ export default function App() {
   })();
 
   // Extract latest PCB path from tool results
-  const latestPcbPath = (() => {
+  const threadPcbPath = (() => {
     for (let i = messages.length - 1; i >= 0; i--) {
       for (const tc of messages[i].toolCalls ?? []) {
         const r = tc.result as Record<string, unknown>;
@@ -109,14 +117,34 @@ export default function App() {
     return null;
   })();
 
-  // Auto-switch tab and update project context when AI creates files
+  // Thread-found paths take priority; fall back to persisted so viewers stay
+  // populated when the user switches threads or opens the app fresh.
+  const latestSchematic = threadSchematic ?? persistedSchematic;
+  const latestPcbPath   = threadPcbPath   ?? persistedPcb;
+
+  // Persist whenever the current thread reveals a new path
   useEffect(() => {
-    if (latestSchematic) setActiveTab("schematic");
-  }, [latestSchematic]);
+    if (threadSchematic) {
+      localStorage.setItem("kicad-studio:schematic-path", threadSchematic);
+      setPersistedSchematic(threadSchematic);
+    }
+  }, [threadSchematic]);
 
   useEffect(() => {
-    if (latestPcbPath) setActiveTab("pcb");
-  }, [latestPcbPath]);
+    if (threadPcbPath) {
+      localStorage.setItem("kicad-studio:pcb-path", threadPcbPath);
+      setPersistedPcb(threadPcbPath);
+    }
+  }, [threadPcbPath]);
+
+  // Auto-switch tab and update project context when AI creates files
+  useEffect(() => {
+    if (threadSchematic) setActiveTab("schematic");
+  }, [threadSchematic]);
+
+  useEffect(() => {
+    if (threadPcbPath) setActiveTab("pcb");
+  }, [threadPcbPath]);
 
   useEffect(() => {
     if (latest3DImagePath) setActiveTab("3d");

@@ -215,6 +215,7 @@ async def run_design_workflow(
                         "name": tc["name"],
                         "id": tool_id,
                         "result": result_text,
+                        "args": arguments,
                     }
                     tool_results.append(
                         {"tool_id": tool_id, "name": tc["name"], "result": result_text}
